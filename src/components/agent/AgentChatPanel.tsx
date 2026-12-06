@@ -92,8 +92,11 @@ export default function AgentChatPanel({
 
   useEffect(() => {
     if (externalPrompt && isOpen) {
-      handleSend(externalPrompt);
-      onClearExternalPrompt();
+      const timer = setTimeout(() => {
+        handleSend(externalPrompt);
+        onClearExternalPrompt();
+      }, 0);
+      return () => clearTimeout(timer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [externalPrompt, isOpen]);

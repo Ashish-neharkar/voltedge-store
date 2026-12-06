@@ -26,24 +26,24 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [hydrated, setHydrated] = useState(false);
+  const [items, setItems] = useState<CartItem[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = localStorage.getItem('voltedge_cart');
+      return saved ? JSON.parse(saved) : [];
+    } catch (err) {
+      console.error('Failed to read cart from localStorage:', err);
+      return [];
+    }
+  });
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('voltedge_cart');
-      if (saved) setItems(JSON.parse(saved));
-    } catch (err) {
-      console.error('Failed to read cart from localStorage:', err);
-    }
-    setHydrated(true);
-  }, []);
-
-  useEffect(() => {
-    if (hydrated) {
       localStorage.setItem('voltedge_cart', JSON.stringify(items));
+    } catch (err) {
+      console.error('Failed to save cart to localStorage:', err);
     }
-  }, [items, hydrated]);
+  }, [items]);
 
   const addToCart = (
     product: ProductHit | Omit<CartItem, 'quantity'>,
@@ -120,8 +120,4 @@ export function useCart(): CartContextType {
     throw new Error('useCart must be used within a CartProvider');
   }
   return context;
-}
-
-function ChatOrCartCheck<T>(ctx: React.Context<T | undefined>) {
-  return ctx;
 }

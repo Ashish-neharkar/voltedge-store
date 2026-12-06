@@ -47,6 +47,7 @@ function ProductDetailsContent() {
     if (!objectID) return;
 
     async function fetchProductAndRelated() {
+      setQuantity(1);
       setLoading(true);
       try {
         const { results } = await searchClient.search({
@@ -92,7 +93,6 @@ function ProductDetailsContent() {
     }
 
     fetchProductAndRelated();
-    setQuantity(1);
   }, [objectID]);
 
   const handleAddToCart = () => {
