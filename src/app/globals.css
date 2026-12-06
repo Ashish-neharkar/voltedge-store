@@ -24,3 +24,51 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #ffffff;
+    color: #4d4d4d;
+  }
+
+  p {
+    font-size: 16px;
+    line-height: 1.6;
+    color: #4d4d4d;
+  }
+
+  a {
+    font-size: 18px;
+    color: #1C326B;
+  }
+}
+
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #ffffff;
+    color: #4d4d4d;
+  }
+
+  p {
+    font-size: 16px;
+    line-height: 1.6;
+    color: #4d4d4d;
+  }
+
+  a {
+    font-size: 18px;
+    color: #1C326B;
+  }
+}
+
+/* Ensure active pagination link text is visible on #1C326B background */
+.ais-Pagination-item--selected .ais-Pagination-link {
+  background-color: #1C326B !important;
+  color: #ffffff !important;
+  border-color: #1C326B !important;
+}
