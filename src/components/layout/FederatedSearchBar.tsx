@@ -197,7 +197,7 @@ function FederatedSearchContent({
               {hits.slice(0, 4).map((hit) => (
                 <Link
                   key={hit.objectID}
-                  href={`/search?q=${encodeURIComponent(hit.name)}`}
+                  href={`/product/${encodeURIComponent(hit.objectID)}`}
                   onClick={onClose}
                   className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-3 hover:border-[#1C326B] hover:shadow-sm transition !no-underline"
                 >

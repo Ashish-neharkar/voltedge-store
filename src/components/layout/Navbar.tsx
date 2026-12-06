@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useCart } from '@/context/CartContext';
 import Link from 'next/link';
 import {
   Search,
@@ -22,7 +23,7 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
   const [activeMenu, setActiveMenu] = useState<NavCategory | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
+  const { totalCount } = useCart();
   return (
     <header
       className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white shadow-sm"
@@ -128,16 +129,18 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
             <User className="h-5 w-5" />
           </button>
 
-          <button
-            type="button"
+          <Link
+            href="/cart"
             aria-label="Shopping Cart"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#1C326B] hover:bg-slate-100 transition"
+            className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#1C326B] hover:bg-slate-100 transition !no-underline"
           >
             <ShoppingCart className="h-5 w-5" />
-            <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#FFB63F] text-[11px] font-bold text-[#1C326B]">
-              2
-            </span>
-          </button>
+              {totalCount > 0 && (
+                <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FFB63F] px-1 text-[11px] font-extrabold text-[#1C326B]">
+                {totalCount}
+              </span>
+            )}
+          </Link>
 
           <Link
             href="/search?q=deals"

@@ -12,6 +12,7 @@ import {
   ShoppingCart,
 } from 'lucide-react';
 import { searchClient, ALGOLIA_INDEX_NAME, ProductHit } from '@/lib/algolia';
+import { useCart } from '@/context/CartContext';
 
 interface CategoryFacet {
   name: string;
@@ -23,6 +24,7 @@ export default function HomePage() {
   const [featuredProducts, setFeaturedProducts] = useState<ProductHit[]>([]);
   const [promoProducts, setPromoProducts] = useState<ProductHit[]>([]);
   const [loading, setLoading] = useState(true);
+  const { addToCart } = useCart();
 
   useEffect(() => {
     async function loadAlgoliaHomeData() {
@@ -206,33 +208,38 @@ export default function HomePage() {
                 className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:border-[#1C326B] transition"
               >
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#1C326B]">
-                      {item.brand || 'Featured'}
-                    </span>
-                    {item.type && (
-                      <span className="rounded bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-[#1C326B]">
-                        {item.type}
+                  <Link
+                    href={`/product/${encodeURIComponent(item.objectID)}`}
+                    className="block !no-underline"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold uppercase tracking-wider text-[#1C326B]">
+                        {item.brand || 'Featured'}
                       </span>
-                    )}
-                  </div>
+                      {item.type && (
+                        <span className="rounded bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-[#1C326B]">
+                          {item.type}
+                        </span>
+                      )}
+                    </div>
 
-                  {/* Product Image */}
-                  <div className="my-4 flex h-40 items-center justify-center rounded-lg bg-white p-2">
-                    {item.image ? (
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="max-h-full max-w-full object-contain"
-                      />
-                    ) : (
-                      <span className="text-sm text-[#4d4d4d]">No Image</span>
-                    )}
-                  </div>
+                    {/* Product Image */}
+                    <div className="my-4 flex h-40 items-center justify-center rounded-lg bg-white p-2">
+                      {item.image ? (
+                        <img
+                          src={item.image}
+                          alt={item.name}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-sm text-[#4d4d4d]">No Image</span>
+                      )}
+                    </div>
 
-                  <h3 className="line-clamp-2 text-[17px] font-bold text-[#4d4d4d]">
-                    {item.name}
-                  </h3>
+                    <h3 className="line-clamp-2 text-[17px] font-bold text-[#4d4d4d]">
+                      {item.name}
+                    </h3>
+                  </Link>
 
                   {typeof item.rating === 'number' && item.rating > 0 && (
                     <div className="mt-2 flex items-center gap-1 text-sm text-[#4d4d4d]">
@@ -252,6 +259,7 @@ export default function HomePage() {
                   </span>
                   <button
                     type="button"
+                    onClick={() => addToCart(item, 1)}
                     className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFB63F] px-4 py-2 text-[16px] font-bold text-[#1C326B] hover:brightness-95 transition"
                   >
                     <ShoppingCart className="h-4 w-4" />

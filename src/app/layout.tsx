@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { ChatProvider } from '@/context/ChatContext';
+import { CartProvider } from '@/context/CartContext';
 import StoreShell from '@/components/layout/StoreShell';
 
 const inter = Inter({ subsets: ['latin'] });
@@ -19,9 +20,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={inter.className}>
-        <ChatProvider>
-          <StoreShell>{children}</StoreShell>
-        </ChatProvider>
+        <CartProvider>
+          <ChatProvider>
+            <StoreShell>{children}</StoreShell>
+          </ChatProvider>
+        </CartProvider>
       </body>
     </html>
   );
