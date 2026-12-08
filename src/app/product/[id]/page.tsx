@@ -20,11 +20,17 @@ import { useChat } from '@/context/ChatContext';
 import { useCart } from '@/context/CartContext';
 import ProductPromptSuggestions from '@/components/agent/ProductPromptSuggestions';
 
-function ProductDetailsContent() {
-  const params = useParams<{ id: string }>();
-  const router = useRouter();
-  const objectID = decodeURIComponent(params.id || '');
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&#174;/g, '®')
+    .replace(/&#8482;/g, '™')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+}
 
+function ProductDetailsContent({ objectID }: { objectID: string }) {
+  const router = useRouter();
   const { isChatOpen } = useChat();
   const { addToCart } = useCart();
 
@@ -37,6 +43,8 @@ function ProductDetailsContent() {
 
   useEffect(() => {
     if (!objectID) return;
+
+    let isCancelled = false;
 
     async function fetchProductAndRelated() {
       setLoading(true);
@@ -52,8 +60,12 @@ function ProductDetailsContent() {
           ],
         });
 
-        const foundHit = (results[0] as { hits?: ProductHit[] })?.hits?.[0] || null;
-        setProduct(foundHit);
+        const foundHit =
+          (results[0] as { hits?: ProductHit[] })?.hits?.[0] || null;
+
+        if (!isCancelled) {
+          setProduct(foundHit);
+        }
 
         if (foundHit) {
           const primaryCat = foundHit.categories?.[0];
@@ -74,17 +86,25 @@ function ProductDetailsContent() {
 
           const relHits =
             (relatedRes.results[0] as { hits?: ProductHit[] })?.hits || [];
-          setRelatedProducts(relHits);
+
+          if (!isCancelled) {
+            setRelatedProducts(relHits);
+          }
         }
       } catch (error) {
         console.error('Error loading product details from Algolia:', error);
       } finally {
-        setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
     }
 
     fetchProductAndRelated();
-    setQuantity(1);
+
+    return () => {
+      isCancelled = true;
+    };
   }, [objectID]);
 
   const handleAddToCart = () => {
@@ -122,6 +142,11 @@ function ProductDetailsContent() {
   }
 
   const primaryCategory = product.categories?.[0] || 'Electronics';
+  const cleanName = decodeHtmlEntities(product.name);
+  const cleanDescription = decodeHtmlEntities(
+    product.description ||
+      'Official manufacturer product with full warranty and fast nationwide shipping.'
+  );
 
   return (
     <div className="bg-white">
@@ -150,7 +175,7 @@ function ProductDetailsContent() {
             </Link>
             <span>/</span>
             <span className="line-clamp-1 max-w-md text-[#4d4d4d]">
-              {product.name}
+              {cleanName}
             </span>
           </nav>
         </div>
@@ -163,7 +188,7 @@ function ProductDetailsContent() {
               {product.image ? (
                 <img
                   src={product.image}
-                  alt={product.name}
+                  alt={cleanName}
                   className="max-h-[380px] w-auto object-contain"
                 />
               ) : (
@@ -179,7 +204,7 @@ function ProductDetailsContent() {
             </span>
 
             <h1 className="mt-2 text-2xl font-extrabold leading-snug text-[#1C326B] sm:text-3xl">
-              {product.name}
+              {cleanName}
             </h1>
 
             {/* Rating Row */}
@@ -305,14 +330,13 @@ function ProductDetailsContent() {
               </button>
               {descOpen && (
                 <p className="mt-3 !text-[16px] !text-[#4d4d4d]">
-                  {product.description ||
-                    'Official manufacturer product with full warranty and fast nationwide shipping.'}
+                  {cleanDescription}
                 </p>
               )}
             </div>
 
-            {/* Live Algolia Prompt Suggestions (algolia_prompt_suggestions_test) */}
-            <ProductPromptSuggestions product={product} pageType="product" />
+            {/* Live Algolia Prompt Suggestions */}
+            <ProductPromptSuggestions product={product} />
           </div>
         </div>
 
@@ -354,7 +378,7 @@ function ProductDetailsContent() {
                       {item.image ? (
                         <img
                           src={item.image}
-                          alt={item.name}
+                          alt={decodeHtmlEntities(item.name)}
                           className="max-h-full max-w-full object-contain"
                         />
                       ) : (
@@ -362,7 +386,7 @@ function ProductDetailsContent() {
                       )}
                     </div>
                     <h3 className="line-clamp-2 text-[17px] font-bold text-[#4d4d4d] hover:text-[#1C326B]">
-                      {item.name}
+                      {decodeHtmlEntities(item.name)}
                     </h3>
                   </Link>
 
@@ -388,6 +412,12 @@ function ProductDetailsContent() {
   );
 }
 
+function ProductDetailsWrapper() {
+  const params = useParams<{ id: string }>();
+  const objectID = decodeURIComponent(params.id || '');
+  return <ProductDetailsContent key={objectID} objectID={objectID} />;
+}
+
 export default function ProductDetailsPage() {
   return (
     <Suspense
@@ -397,7 +427,7 @@ export default function ProductDetailsPage() {
         </div>
       }
     >
-      <ProductDetailsContent />
+      <ProductDetailsWrapper />
     </Suspense>
   );
 }
