@@ -18,22 +18,20 @@ import {
 import { searchClient, ALGOLIA_INDEX_NAME, ProductHit } from '@/lib/algolia';
 import { useChat } from '@/context/ChatContext';
 import { useCart } from '@/context/CartContext';
+import ProductPromptSuggestions from '@/components/agent/ProductPromptSuggestions';
 
-function buildProductPrompts(product: ProductHit): string[] {
-  const category = product.type || product.categories?.[0] || 'product';
-  return [
-    `What are the key features and real-world pros of the ${product.name}?`,
-    `Is the ${product.brand} ${category} good value at $${Number(product.price || 0).toFixed(2)}, or are there better alternatives?`,
-    `What accessories or compatible gear go best with the ${product.name}?`,
-  ];
+function decodeHtmlEntities(str: string): string {
+  return str
+    .replace(/&#174;/g, '®')
+    .replace(/&#8482;/g, '™')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
 }
 
-function ProductDetailsContent() {
-  const params = useParams<{ id: string }>();
+function ProductDetailsContent({ objectID }: { objectID: string }) {
   const router = useRouter();
-  const objectID = decodeURIComponent(params.id || '');
-
-  const { askAgent, isChatOpen } = useChat();
+  const { isChatOpen } = useChat();
   const { addToCart } = useCart();
 
   const [product, setProduct] = useState<ProductHit | null>(null);
@@ -46,8 +44,9 @@ function ProductDetailsContent() {
   useEffect(() => {
     if (!objectID) return;
 
+    let isCancelled = false;
+
     async function fetchProductAndRelated() {
-      setQuantity(1);
       setLoading(true);
       try {
         const { results } = await searchClient.search({
@@ -61,8 +60,12 @@ function ProductDetailsContent() {
           ],
         });
 
-        const foundHit = (results[0] as { hits?: ProductHit[] })?.hits?.[0] || null;
-        setProduct(foundHit);
+        const foundHit =
+          (results[0] as { hits?: ProductHit[] })?.hits?.[0] || null;
+
+        if (!isCancelled) {
+          setProduct(foundHit);
+        }
 
         if (foundHit) {
           const primaryCat = foundHit.categories?.[0];
@@ -83,16 +86,25 @@ function ProductDetailsContent() {
 
           const relHits =
             (relatedRes.results[0] as { hits?: ProductHit[] })?.hits || [];
-          setRelatedProducts(relHits);
+
+          if (!isCancelled) {
+            setRelatedProducts(relHits);
+          }
         }
       } catch (error) {
         console.error('Error loading product details from Algolia:', error);
       } finally {
-        setLoading(false);
+        if (!isCancelled) {
+          setLoading(false);
+        }
       }
     }
 
     fetchProductAndRelated();
+
+    return () => {
+      isCancelled = true;
+    };
   }, [objectID]);
 
   const handleAddToCart = () => {
@@ -130,7 +142,11 @@ function ProductDetailsContent() {
   }
 
   const primaryCategory = product.categories?.[0] || 'Electronics';
-  const aiPrompts = buildProductPrompts(product);
+  const cleanName = decodeHtmlEntities(product.name);
+  const cleanDescription = decodeHtmlEntities(
+    product.description ||
+      'Official manufacturer product with full warranty and fast nationwide shipping.'
+  );
 
   return (
     <div className="bg-white">
@@ -159,7 +175,7 @@ function ProductDetailsContent() {
             </Link>
             <span>/</span>
             <span className="line-clamp-1 max-w-md text-[#4d4d4d]">
-              {product.name}
+              {cleanName}
             </span>
           </nav>
         </div>
@@ -172,7 +188,7 @@ function ProductDetailsContent() {
               {product.image ? (
                 <img
                   src={product.image}
-                  alt={product.name}
+                  alt={cleanName}
                   className="max-h-[380px] w-auto object-contain"
                 />
               ) : (
@@ -188,7 +204,7 @@ function ProductDetailsContent() {
             </span>
 
             <h1 className="mt-2 text-2xl font-extrabold leading-snug text-[#1C326B] sm:text-3xl">
-              {product.name}
+              {cleanName}
             </h1>
 
             {/* Rating Row */}
@@ -314,55 +330,13 @@ function ProductDetailsContent() {
               </button>
               {descOpen && (
                 <p className="mt-3 !text-[16px] !text-[#4d4d4d]">
-                  {product.description ||
-                    'Official manufacturer product with full warranty and fast nationwide shipping.'}
+                  {cleanDescription}
                 </p>
               )}
             </div>
 
-            {/* AI Suggestions Card */}
-            <div className="mt-7 border-t border-slate-200 pt-6">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#1C326B]" />
-                <h3 className="text-base font-extrabold text-[#1C326B]">
-                  AI Suggestions
-                </h3>
-              </div>
-
-              <div className="mt-3 space-y-2.5">
-                {aiPrompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() =>
-                      askAgent(
-                        `Regarding "${product.name}" (Brand: ${product.brand}, Price: $${Number(
-                          product.price || 0
-                        ).toFixed(2)}): ${prompt}`
-                      )
-                    }
-                    className="block w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-left text-[15px] text-[#4d4d4d] hover:border-[#1C326B] hover:text-[#1C326B] transition"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    askAgent(
-                      `I am viewing "${product.name}" ($${Number(
-                        product.price || 0
-                      ).toFixed(2)}). Can you tell me more about it and help me decide?`
-                    )
-                  }
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#1C326B] bg-slate-50 px-4 py-2.5 text-[16px] font-bold text-[#1C326B] hover:bg-[#1C326B] hover:text-white transition"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  <span>Ask anything about this product</span>
-                </button>
-              </div>
-            </div>
+            {/* Live Algolia Prompt Suggestions */}
+            <ProductPromptSuggestions product={product} />
           </div>
         </div>
 
@@ -404,7 +378,7 @@ function ProductDetailsContent() {
                       {item.image ? (
                         <img
                           src={item.image}
-                          alt={item.name}
+                          alt={decodeHtmlEntities(item.name)}
                           className="max-h-full max-w-full object-contain"
                         />
                       ) : (
@@ -412,7 +386,7 @@ function ProductDetailsContent() {
                       )}
                     </div>
                     <h3 className="line-clamp-2 text-[17px] font-bold text-[#4d4d4d] hover:text-[#1C326B]">
-                      {item.name}
+                      {decodeHtmlEntities(item.name)}
                     </h3>
                   </Link>
 
@@ -438,6 +412,12 @@ function ProductDetailsContent() {
   );
 }
 
+function ProductDetailsWrapper() {
+  const params = useParams<{ id: string }>();
+  const objectID = decodeURIComponent(params.id || '');
+  return <ProductDetailsContent key={objectID} objectID={objectID} />;
+}
+
 export default function ProductDetailsPage() {
   return (
     <Suspense
@@ -447,7 +427,7 @@ export default function ProductDetailsPage() {
         </div>
       }
     >
-      <ProductDetailsContent />
+      <ProductDetailsWrapper />
     </Suspense>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { Suspense } from 'react';
 import Link from 'next/link';
 import { MessageSquare, Zap } from 'lucide-react';
 import { useChat } from '@/context/ChatContext';
@@ -139,7 +139,6 @@ export default function StoreShell({ children }: { children: React.ReactNode }) 
               </div>
             </div>
 
-            {/* Bottom Copyright Bar */}
             <div className="mt-12 border-t border-white/15 pt-8 text-center sm:text-left">
               <p className="!text-[16px] !text-slate-200">
                 © 2026 Electronics Demo for Algolia.
@@ -149,7 +148,7 @@ export default function StoreShell({ children }: { children: React.ReactNode }) 
         </footer>
       </div>
 
-      {/* Floating Chat Icon (Bottom-Right when 30% panel is closed) */}
+      {/* Floating Chat Icon */}
       {!isChatOpen && (
         <button
           type="button"
@@ -162,12 +161,14 @@ export default function StoreShell({ children }: { children: React.ReactNode }) 
       )}
 
       {/* Right-Side 30% Shopping Assistant Drawer */}
-      <AgentChatPanel
-        isOpen={isChatOpen}
-        onClose={() => setIsChatOpen(false)}
-        externalPrompt={externalPrompt}
-        onClearExternalPrompt={clearExternalPrompt}
-      />
+      <Suspense fallback={null}>
+        <AgentChatPanel
+          isOpen={isChatOpen}
+          onClose={() => setIsChatOpen(false)}
+          externalPrompt={externalPrompt}
+          onClearExternalPrompt={clearExternalPrompt}
+        />
+      </Suspense>
     </div>
   );
 }

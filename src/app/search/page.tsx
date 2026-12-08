@@ -3,6 +3,8 @@
 import React, { Suspense, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
+import { PromptSuggestions } from 'react-instantsearch';
+
 import {
   InstantSearch,
   SearchBox,
@@ -17,7 +19,7 @@ import {
   useRefinementList,
 } from 'react-instantsearch';
 import { Star, Truck, ShoppingCart } from 'lucide-react';
-import { searchClient, ALGOLIA_INDEX_NAME, ProductHit } from '@/lib/algolia';
+import { searchClient, ALGOLIA_INDEX_NAME, ALGOLIA_AGENT_ID, ProductHit, ALGOLIA_PROMPT_SUGGESTIONS_ID } from '@/lib/algolia';
 import { useChat } from '@/context/ChatContext';
 import { useCart } from '@/context/CartContext';
 
@@ -131,7 +133,7 @@ function SearchResultsContent() {
   const searchParams = useSearchParams();
   const qParam = searchParams.get('q') || '';
   const categoryParam = searchParams.get('category') || '';
-  const { isChatOpen } = useChat();
+  const { isChatOpen, askAgent } = useChat();
 
   return (
     <InstantSearch searchClient={searchClient} indexName={ALGOLIA_INDEX_NAME}>
@@ -163,6 +165,41 @@ function SearchResultsContent() {
                 root: 'text-[16px] font-medium text-[#4d4d4d]',
               }}
             />
+            {/* User-Intent AI Prompt Suggestions (updates dynamically with query, filters & hits) */}
+{ALGOLIA_AGENT_ID && (
+  <div className="mt-4">
+    <PromptSuggestions
+      agentId={ALGOLIA_AGENT_ID}
+      configurationId={ALGOLIA_PROMPT_SUGGESTIONS_ID}
+      transformHits={(hits) =>
+        hits.slice(0, 5).map((hit) => ({
+          objectID: hit.objectID,
+          name: hit.name,
+          brand: hit.brand,
+          type: hit.type,
+          categories: hit.categories,
+          price: hit.price,
+          rating: hit.rating,
+        }))
+      }
+      onSuggestionClick={(prompt) => askAgent(prompt)}
+      translations={{
+        headerTitle: 'AI Shopping Suggestions based on your search:',
+      }}
+      classNames={{
+        root: 'flex flex-wrap items-center gap-2',
+        header: 'w-full mb-1',
+        headerTitle:
+          'text-xs font-bold uppercase tracking-wider text-[#1C326B]',
+        suggestion:
+          'rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-sm font-medium text-[#1C326B] hover:border-[#1C326B] hover:bg-[#1C326B] hover:text-white transition cursor-pointer',
+        skeleton: 'flex flex-wrap gap-2',
+        skeletonItem:
+          'h-8 w-52 animate-pulse rounded-full bg-slate-100',
+      }}
+    />
+  </div>
+)}
           </div>
         </div>
 
