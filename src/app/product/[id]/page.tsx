@@ -18,22 +18,14 @@ import {
 import { searchClient, ALGOLIA_INDEX_NAME, ProductHit } from '@/lib/algolia';
 import { useChat } from '@/context/ChatContext';
 import { useCart } from '@/context/CartContext';
-
-function buildProductPrompts(product: ProductHit): string[] {
-  const category = product.type || product.categories?.[0] || 'product';
-  return [
-    `What are the key features and real-world pros of the ${product.name}?`,
-    `Is the ${product.brand} ${category} good value at $${Number(product.price || 0).toFixed(2)}, or are there better alternatives?`,
-    `What accessories or compatible gear go best with the ${product.name}?`,
-  ];
-}
+import ProductPromptSuggestions from '@/components/agent/ProductPromptSuggestions';
 
 function ProductDetailsContent() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const objectID = decodeURIComponent(params.id || '');
 
-  const { askAgent, isChatOpen } = useChat();
+  const { isChatOpen } = useChat();
   const { addToCart } = useCart();
 
   const [product, setProduct] = useState<ProductHit | null>(null);
@@ -47,7 +39,6 @@ function ProductDetailsContent() {
     if (!objectID) return;
 
     async function fetchProductAndRelated() {
-      setQuantity(1);
       setLoading(true);
       try {
         const { results } = await searchClient.search({
@@ -93,6 +84,7 @@ function ProductDetailsContent() {
     }
 
     fetchProductAndRelated();
+    setQuantity(1);
   }, [objectID]);
 
   const handleAddToCart = () => {
@@ -130,7 +122,6 @@ function ProductDetailsContent() {
   }
 
   const primaryCategory = product.categories?.[0] || 'Electronics';
-  const aiPrompts = buildProductPrompts(product);
 
   return (
     <div className="bg-white">
@@ -320,49 +311,8 @@ function ProductDetailsContent() {
               )}
             </div>
 
-            {/* AI Suggestions Card */}
-            <div className="mt-7 border-t border-slate-200 pt-6">
-              <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#1C326B]" />
-                <h3 className="text-base font-extrabold text-[#1C326B]">
-                  AI Suggestions
-                </h3>
-              </div>
-
-              <div className="mt-3 space-y-2.5">
-                {aiPrompts.map((prompt) => (
-                  <button
-                    key={prompt}
-                    type="button"
-                    onClick={() =>
-                      askAgent(
-                        `Regarding "${product.name}" (Brand: ${product.brand}, Price: $${Number(
-                          product.price || 0
-                        ).toFixed(2)}): ${prompt}`
-                      )
-                    }
-                    className="block w-full rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-left text-[15px] text-[#4d4d4d] hover:border-[#1C326B] hover:text-[#1C326B] transition"
-                  >
-                    {prompt}
-                  </button>
-                ))}
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    askAgent(
-                      `I am viewing "${product.name}" ($${Number(
-                        product.price || 0
-                      ).toFixed(2)}). Can you tell me more about it and help me decide?`
-                    )
-                  }
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#1C326B] bg-slate-50 px-4 py-2.5 text-[16px] font-bold text-[#1C326B] hover:bg-[#1C326B] hover:text-white transition"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  <span>Ask anything about this product</span>
-                </button>
-              </div>
-            </div>
+            {/* Live Algolia Prompt Suggestions (algolia_prompt_suggestions_test) */}
+            <ProductPromptSuggestions product={product} pageType="product" />
           </div>
         </div>
 
