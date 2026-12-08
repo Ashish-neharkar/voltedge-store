@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useSyncExternalStore } from 'react';
 import { ProductHit } from '@/lib/algolia';
 
 export interface CartItem {
@@ -25,7 +25,16 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
+const emptySubscribe = () => () => {};
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
+  // Returns false on the server and during initial hydration, then true on client
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
   const [items, setItems] = useState<CartItem[]>(() => {
     if (typeof window === 'undefined') return [];
     try {
@@ -38,12 +47,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   });
 
   useEffect(() => {
+    if (!isClient) return;
     try {
       localStorage.setItem('voltedge_cart', JSON.stringify(items));
     } catch (err) {
       console.error('Failed to save cart to localStorage:', err);
     }
-  }, [items]);
+  }, [items, isClient]);
 
   const addToCart = (
     product: ProductHit | Omit<CartItem, 'quantity'>,
@@ -91,8 +101,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const clearCart = () => setItems([]);
 
-  const totalCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotal = items.reduce(
+  // Expose empty array until client hydration finishes so SSR and first client render match
+  const visibleItems = isClient ? items : [];
+  const totalCount = visibleItems.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = visibleItems.reduce(
     (sum, item) => sum + item.price * item.quantity,
     0
   );
@@ -100,7 +112,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   return (
     <CartContext.Provider
       value={{
-        items,
+        items: visibleItems,
         totalCount,
         subtotal,
         addToCart,
