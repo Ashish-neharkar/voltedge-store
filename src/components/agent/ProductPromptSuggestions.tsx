@@ -148,7 +148,7 @@ export default function ProductPromptSuggestions({
           </h3>
         </div>
         <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          Powered by Algolia
+          VoltEdge AI
         </span>
       </div>
 

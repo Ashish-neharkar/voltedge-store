@@ -1,254 +1,253 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useCart } from '@/context/CartContext';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
-  Search,
-  ShoppingCart,
-  User,
-  ChevronDown,
   Zap,
+  Search,
+  User,
+  ShoppingCart,
   Menu,
   X,
+  Sparkles,
+  ChevronRight,
 } from 'lucide-react';
-import { ELECTRONICS_NAV, NavCategory } from '@/data/navigation';
+import { useCart } from '@/context/CartContext';
 import FederatedSearchBar from './FederatedSearchBar';
 
 interface NavbarProps {
-  onAskAgent: (prompt: string) => void;
+  onAskAgent?: (prompt: string) => void;
 }
 
+const NAV_LINKS = [
+  { label: 'Home', href: '/' },
+  { label: 'Laptops', href: '/category/laptops' },
+  { label: 'Mobiles', href: '/category/mobiles' },
+  { label: 'Audio', href: '/category/audio' },
+  { label: 'Gaming', href: '/category/gaming' },
+  { label: 'Smart Home', href: '/category/smart-home' },
+  { label: 'Deals', href: '/search?q=deals' },
+];
+
 export default function Navbar({ onAskAgent }: NavbarProps) {
-  const [activeMenu, setActiveMenu] = useState<NavCategory | null>(null);
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const pathname = usePathname();
+  const cartState = useCart() as unknown as {
+    totalItems?: number;
+    cartCount?: number;
+    items?: Array<{ quantity?: number }>;
+  };
+
+  const badgeCount =
+    typeof cartState.totalItems === 'number'
+      ? cartState.totalItems
+      : typeof cartState.cartCount === 'number'
+        ? cartState.cartCount
+        : Array.isArray(cartState.items)
+          ? cartState.items.reduce((sum, item) => sum + (item.quantity || 1), 0)
+          : 0;
+
+  const [searchOpen, setSearchOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const { totalCount } = useCart();
+  const searchWrapperRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        searchWrapperRef.current &&
+        !searchWrapperRef.current.contains(event.target as Node)
+      ) {
+        setSearchOpen(false);
+      }
+    }
+    if (searchOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [searchOpen]);
+
   return (
-    <header
-      className="sticky top-0 z-40 w-full border-b border-slate-200 bg-white shadow-sm"
-      onMouseLeave={() => setActiveMenu(null)}
-    >
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
       {/* Top Utility Bar */}
-      <div className="bg-[#1C326B] px-4 py-2 text-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <span className="text-sm font-medium text-white">
-            Free Express Shipping on Orders Over $99 | 1-Year Official Warranty
-          </span>
-          <div className="hidden md:flex items-center gap-6">
-            <Link
-              href="/search?q=deals"
-              className="!text-[15px] !text-white hover:!text-[#FFB63F] transition"
-            >
-              Today&apos;s Deals
-            </Link>
-            <Link
-              href="/support"
-              className="!text-[15px] !text-white hover:!text-[#FFB63F] transition"
-            >
-              Customer Support
-            </Link>
-          </div>
-        </div>
+      <div className="bg-[#EEF0F8] px-4 py-1.5 text-center text-[11px] sm:text-xs font-medium text-[#4B5563]">
+        Free Express Shipping on Orders Over $99 &nbsp;|&nbsp; 1-Year Official
+        Warranty &nbsp;|&nbsp; 24/7 Live Support
       </div>
 
-      {/* Main White Navigation Bar */}
-      <div className="mx-auto flex h-20 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        {/* Brand Logo */}
-        <Link
-          href="/"
-          className="flex items-center gap-2.5 shrink-0 !no-underline"
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#1C326B] text-[#FFB63F]">
-            <Zap className="h-6 w-6 fill-current" />
-          </div>
-          <div className="leading-none">
-            <span className="block text-xl font-extrabold tracking-tight text-[#1C326B]">
-              VOLTEDGE
-            </span>
-            <span className="block text-[11px] font-semibold tracking-widest text-[#4d4d4d]">
-              ELECTRONICS
-            </span>
-          </div>
-        </Link>
+      {/* Main Header Row */}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between gap-4">
+          {/* Left: Mobile Menu Button + VoltEdge Brand Logo */}
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="Toggle navigation menu"
+              className="inline-flex rounded-lg p-2 text-[#111827] hover:bg-[#F5F6FA] lg:hidden"
+            >
+              {mobileMenuOpen ? (
+                <X className="h-5 w-5" />
+              ) : (
+                <Menu className="h-5 w-5" />
+              )}
+            </button>
 
-        {/* 5 Short Single-Line Navigation Menus */}
-        <nav className="hidden lg:flex items-center gap-2">
-          {ELECTRONICS_NAV.map((category) => {
-            const isActive = activeMenu?.id === category.id;
-            return (
-              <div
-                key={category.id}
-                onMouseEnter={() => setActiveMenu(category)}
-                className="relative"
-              >
-                <button
-                  type="button"
-                  className={`flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-[17px] font-semibold transition ${
+            <Link href="/" className="flex items-center gap-2 !no-underline">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4F46E5] text-white shadow-sm">
+                <Zap className="h-4 w-4 fill-current" />
+              </div>
+              <span className="text-lg font-extrabold tracking-tight text-[#111827]">
+                VOLTEDGE
+              </span>
+            </Link>
+          </div>
+
+          {/* Center: Clean Horizontal Department Links (Desktop) */}
+          <nav className="hidden lg:flex items-center gap-7">
+            {NAV_LINKS.map((item) => {
+              const isActive =
+                item.href === '/'
+                  ? pathname === '/'
+                  : pathname.startsWith(item.href.split('?')[0]);
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={`relative py-1 text-sm font-semibold transition !no-underline ${
                     isActive
-                      ? 'bg-[#1C326B] text-white'
-                      : 'text-[#1C326B] hover:bg-slate-100'
+                      ? 'text-[#4F46E5]'
+                      : 'text-[#111827] hover:text-[#4F46E5]'
                   }`}
                 >
-                  <span>{category.title}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 transition-transform duration-150 ${
-                      isActive ? 'rotate-180 text-[#FFB63F]' : 'text-[#1C326B]'
-                    }`}
-                  />
-                </button>
-              </div>
-            );
-          })}
-        </nav>
+                  {item.label}
+                  {isActive && (
+                    <span className="absolute inset-x-0 -bottom-1 h-0.5 rounded-full bg-[#4F46E5]" />
+                  )}
+                </Link>
+              );
+            })}
+          </nav>
 
-        {/* Right Actions */}
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Search Toggle Button (Stays active until X is clicked) */}
-          <button
-            type="button"
-            onClick={() => {
-              setIsSearchOpen((prev) => !prev);
-              setActiveMenu(null);
-            }}
-            aria-label="Search electronics"
-            className={`flex h-10 w-10 items-center justify-center rounded-full border transition ${
-              isSearchOpen
-                ? 'border-[#1C326B] bg-[#1C326B] text-white ring-2 ring-[#FFB63F]'
-                : 'border-slate-300 bg-white text-[#1C326B] hover:border-[#1C326B]'
-            }`}
-          >
-            {isSearchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
-          </button>
+          {/* Right: Inline Search Icon, AI Advisor, Account & Cart */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setSearchOpen((prev) => !prev)}
+              aria-label="Search catalog"
+              className={`hidden md:inline-flex items-center justify-center rounded-full p-2.5 transition ${
+                searchOpen
+                  ? 'bg-[#4F46E5] text-white'
+                  : 'text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5]'
+              }`}
+            >
+              <Search className="h-5 w-5" />
+            </button>
 
-          <button
-            type="button"
-            aria-label="Account"
-            className="hidden sm:flex h-10 w-10 items-center justify-center rounded-full text-[#1C326B] hover:bg-slate-100 transition"
-          >
-            <User className="h-5 w-5" />
-          </button>
-
-          <Link
-            href="/cart"
-            aria-label="Shopping Cart"
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-[#1C326B] hover:bg-slate-100 transition !no-underline"
-          >
-            <ShoppingCart className="h-5 w-5" />
-              {totalCount > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FFB63F] px-1 text-[11px] font-extrabold text-[#1C326B]">
-                {totalCount}
-              </span>
+            {onAskAgent && (
+              <button
+                type="button"
+                onClick={() =>
+                  onAskAgent('Help me find the best electronics product today.')
+                }
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#4F46E5]/25 bg-[#EEF0F8] px-3 py-1.5 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white transition"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>AI Advisor</span>
+              </button>
             )}
-          </Link>
 
-          <Link
-            href="/search?q=deals"
-            className="hidden sm:inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-[#FFB63F] px-4 py-2.5 !text-[16px] font-bold !text-[#1C326B] shadow-sm hover:brightness-95 transition"
-          >
-            Flash Deals
-          </Link>
+            <Link
+              href="/contact"
+              aria-label="Account & Support"
+              className="inline-flex rounded-full p-2 text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] transition"
+            >
+              <User className="h-5 w-5" />
+            </Link>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="lg:hidden rounded-lg p-2 text-[#1C326B] hover:bg-slate-100"
-            aria-label="Toggle Menu"
-          >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-          </button>
+            <Link
+              href="/cart"
+              aria-label="Shopping Cart"
+              className="relative inline-flex rounded-full p-2 text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] transition"
+            >
+              <ShoppingCart className="h-5 w-5" />
+              {badgeCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#4F46E5] px-1 text-[10px] font-bold text-white">
+                  {badgeCount}
+                </span>
+              )}
+            </Link>
+          </div>
+        </div>
+
+        {/* Mobile Always-Visible Inline Federated Search Bar */}
+        <div className="pb-3 md:hidden">
+          <FederatedSearchBar
+            variant="mobile-inline"
+            autoFocus={false}
+            onAskAgent={onAskAgent}
+          />
         </div>
       </div>
 
-      {/* Mega Submenu Dropdown */}
-      {activeMenu && !isSearchOpen && (
+      {/* Desktop Federated Search Overlay */}
+      {searchOpen && (
         <div
-          onMouseEnter={() => setActiveMenu(activeMenu)}
-          onMouseLeave={() => setActiveMenu(null)}
-          className="hidden lg:block border-t border-slate-200 bg-white shadow-xl"
+          ref={searchWrapperRef}
+          className="hidden md:block border-t border-slate-200/80 bg-white/98 shadow-xl"
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-12 gap-8 px-8 py-8">
-            <div className="col-span-8 grid grid-cols-2 gap-8">
-              {activeMenu.columns.map((col) => (
-                <div key={col.heading}>
-                  <h3 className="border-b border-slate-200 pb-2 text-sm font-bold uppercase tracking-wider text-[#1C326B]">
-                    {col.heading}
-                  </h3>
-                  <ul className="mt-3 space-y-2.5">
-                    {col.items.map((item) => (
-                      <li key={item.label}>
-                        <Link
-                          href={item.href}
-                          onClick={() => setActiveMenu(null)}
-                          className="inline-flex items-center gap-2 text-[18px] font-medium text-[#1C326B] hover:underline"
-                        >
-                          <span>{item.label}</span>
-                          {item.tag && (
-                            <span className="rounded bg-[#FFB63F] px-2 py-0.5 text-xs font-bold text-[#1C326B]">
-                              {item.tag}
-                            </span>
-                          )}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-
-            <div className="col-span-4 rounded-xl border border-slate-200 bg-slate-50 p-6 flex flex-col justify-between">
-              <div>
-                <span className="inline-block rounded bg-[#1C326B] px-2.5 py-1 text-xs font-bold tracking-wider text-white">
-                  {activeMenu.featured.badge}
-                </span>
-                <h4 className="mt-3 text-xl font-bold text-[#1C326B]">
-                  {activeMenu.featured.title}
-                </h4>
-                <p className="mt-2 !text-[16px] !text-[#4d4d4d]">
-                  {activeMenu.featured.subtitle}
-                </p>
-              </div>
-              <Link
-                href={activeMenu.featured.href}
-                onClick={() => setActiveMenu(null)}
-                className="mt-5 inline-flex items-center justify-center rounded-lg bg-[#FFB63F] px-4 py-2.5 !text-[16px] font-bold !text-[#1C326B] hover:brightness-95 transition"
-              >
-                Shop {activeMenu.title} →
-              </Link>
-            </div>
+          <div className="mx-auto max-w-4xl px-6 py-4">
+            <FederatedSearchBar
+              variant="overlay"
+              autoFocus={true}
+              onAskAgent={onAskAgent}
+              onClose={() => setSearchOpen(false)}
+            />
           </div>
         </div>
       )}
 
-      {/* Mobile Drawer */}
+      {/* Mobile Slide-Down Navigation Drawer */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-4">
-          {ELECTRONICS_NAV.map((cat) => (
-            <div key={cat.id} className="border-b border-slate-100 pb-3">
-              <p className="font-bold text-[#1C326B]">{cat.title}</p>
-              <div className="mt-2 grid grid-cols-1 gap-2 pl-2">
-                {cat.columns.flatMap((c) => c.items).map((sub) => (
-                  <Link
-                    key={sub.label}
-                    href={sub.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="text-[18px] text-[#1C326B] hover:underline"
-                  >
-                    {sub.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          ))}
+        <div className="border-t border-slate-200 bg-white px-4 py-4 lg:hidden">
+          <nav className="space-y-1">
+            {NAV_LINKS.map((item) => (
+              <Link
+                key={item.label}
+                href={item.href}
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] !no-underline"
+              >
+                <span>{item.label}</span>
+                <ChevronRight className="h-4 w-4 text-slate-400" />
+              </Link>
+            ))}
+          </nav>
+
+          <div className="mt-4 border-t border-slate-100 pt-3 flex items-center justify-between text-xs font-semibold text-[#4B5563]">
+            <Link
+              href="/about"
+              onClick={() => setMobileMenuOpen(false)}
+              className="hover:text-[#4F46E5]"
+            >
+              About Us
+            </Link>
+            <Link
+              href="/contact"
+              onClick={() => setMobileMenuOpen(false)}
+              className="hover:text-[#4F46E5]"
+            >
+              Contact Support
+            </Link>
+            <Link
+              href="/privacy-policy"
+              onClick={() => setMobileMenuOpen(false)}
+              className="hover:text-[#4F46E5]"
+            >
+              Privacy Policy
+            </Link>
+          </div>
         </div>
       )}
-
-      {/* Expandable Federated Search Bar (Only closes when X is clicked) */}
-      <FederatedSearchBar
-        isOpen={isSearchOpen}
-        onClose={() => setIsSearchOpen(false)}
-        onAskAgent={onAskAgent}
-      />
     </header>
   );
 }
