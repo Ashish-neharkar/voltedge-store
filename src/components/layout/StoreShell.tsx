@@ -7,6 +7,27 @@ import { useChat } from '@/context/ChatContext';
 import Navbar from './Navbar';
 import AgentChatPanel from '../agent/AgentChatPanel';
 
+function NavbarFallback() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white">
+      <div className="bg-[#EEF0F8] px-4 py-1.5 text-center text-[11px] sm:text-xs font-medium text-[#4B5563]">
+        Free Express Shipping on Orders Over $99 &nbsp;|&nbsp; 1-Year Official
+        Warranty &nbsp;|&nbsp; 24/7 Live Support
+      </div>
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4F46E5] text-white">
+            <Zap className="h-4 w-4 fill-current" />
+          </div>
+          <span className="text-lg font-extrabold tracking-tight text-[#111827]">
+            VOLTEDGE
+          </span>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export default function StoreShell({ children }: { children: React.ReactNode }) {
   const {
     isChatOpen,
@@ -34,7 +55,9 @@ export default function StoreShell({ children }: { children: React.ReactNode }) 
           isChatOpen ? 'w-full lg:w-[70%]' : 'w-full'
         }`}
       >
-        <Navbar onAskAgent={askAgent} />
+        <Suspense fallback={<NavbarFallback />}>
+          <Navbar onAskAgent={askAgent} />
+        </Suspense>
 
         <main className="bg-white">{children}</main>
 
@@ -58,7 +81,7 @@ export default function StoreShell({ children }: { children: React.ReactNode }) 
                 </p>
               </div>
 
-              {/* Column 2: Quick Links (2 cols - smaller font size) */}
+              {/* Column 2: Quick Links (2 cols) */}
               <div className="lg:col-span-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Quick Links
@@ -87,7 +110,7 @@ export default function StoreShell({ children }: { children: React.ReactNode }) 
                 </ul>
               </div>
 
-              {/* Column 3: Customer Service (2 cols - smaller font size) */}
+              {/* Column 3: Customer Service (2 cols) */}
               <div className="lg:col-span-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                   Customer Service
