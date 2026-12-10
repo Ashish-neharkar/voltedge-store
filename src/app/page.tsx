@@ -6,7 +6,6 @@ import {
   ArrowRight,
   Star,
   ShoppingCart,
-  Check,
   ShoppingBag,
 } from 'lucide-react';
 import { searchClient, ALGOLIA_INDEX_NAME, ProductHit } from '@/lib/algolia';
@@ -22,12 +21,12 @@ function decodeHtml(str: string): string {
 }
 
 const SHOP_CATEGORIES = [
-  { label: 'Laptops', slug: 'laptops', query: 'laptop' },
-  { label: 'Smartphones', slug: 'mobiles', query: 'phone' },
-  { label: 'Audio', slug: 'audio', query: 'headphones' },
-  { label: 'Gaming Setup', slug: 'gaming', query: 'gaming' },
-  { label: 'Wearables', slug: 'wearables', query: 'watch' },
-  { label: 'Accessories', slug: 'accessories', query: 'cable' },
+  { label: 'Laptops', slug: 'laptops', query: 'laptop', category: '' },
+  { label: 'Smartphones', slug: 'mobiles', query: '', category: 'Cell Phones' },
+  { label: 'Audio', slug: 'audio', query: 'headphones', category: '' },
+  { label: 'Gaming Setup', slug: 'gaming', query: 'gaming', category: '' },
+  { label: 'Wearables', slug: 'wearables', query: 'watch', category: '' },
+  { label: 'Accessories', slug: 'accessories', query: 'cable', category: '' },
 ];
 
 const BENTO_TOP_ROW = [
@@ -115,15 +114,55 @@ const CUSTOMER_REVIEWS = [
 ];
 
 export default function HomePage() {
-  const { addToCart } = useCart();
+  const cartContext = useCart() as unknown as {
+    items?: Array<{
+      product?: ProductHit;
+      objectID?: string;
+      quantity?: number;
+    }>;
+    addToCart: (product: ProductHit, quantity?: number) => void;
+    updateQuantity?: (objectID: string, quantity: number) => void;
+    removeFromCart?: (objectID: string) => void;
+  };
+
   const [bestSellers, setBestSellers] = useState<ProductHit[]>([]);
   const [heroProducts, setHeroProducts] = useState<ProductHit[]>([]);
   const [collectionThumbs, setCollectionThumbs] = useState<ProductHit[]>([]);
   const [categoryImages, setCategoryImages] = useState<Record<string, string>>(
     {}
   );
-  const [addedId, setAddedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  const getItemQuantity = (objectID: string): number => {
+    if (!Array.isArray(cartContext.items)) return 0;
+    const found = cartContext.items.find(
+      (item) =>
+        item.objectID === objectID || item.product?.objectID === objectID
+    );
+    return found?.quantity || 0;
+  };
+
+  const handleIncreaseQty = (product: ProductHit, currentQty: number) => {
+    if (currentQty === 0) {
+      cartContext.addToCart(product, 1);
+    } else if (typeof cartContext.updateQuantity === 'function') {
+      cartContext.updateQuantity(product.objectID, currentQty + 1);
+    } else {
+      cartContext.addToCart(product, 1);
+    }
+  };
+
+  const handleDecreaseQty = (objectID: string, currentQty: number) => {
+    if (currentQty <= 1) {
+      if (typeof cartContext.removeFromCart === 'function') {
+        cartContext.removeFromCart(objectID);
+      } else if (typeof cartContext.updateQuantity === 'function') {
+        cartContext.updateQuantity(objectID, 0);
+      }
+    } else if (typeof cartContext.updateQuantity === 'function') {
+      cartContext.updateQuantity(objectID, currentQty - 1);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -140,6 +179,9 @@ export default function HomePage() {
             ...SHOP_CATEGORIES.map((cat) => ({
               indexName: ALGOLIA_INDEX_NAME,
               query: cat.query,
+              ...(cat.category
+                ? { facetFilters: [`categories:${cat.category}`] }
+                : {}),
               hitsPerPage: 1,
             })),
           ],
@@ -176,15 +218,9 @@ export default function HomePage() {
     };
   }, []);
 
-  const handleQuickAdd = (product: ProductHit) => {
-    addToCart(product, 1);
-    setAddedId(product.objectID);
-    setTimeout(() => setAddedId(null), 1500);
-  };
-
   return (
     <div className="bg-white">
-      {/* 1. Split Hero Banner (Clean without Customer Reviews badge) */}
+      {/* 1. Split Hero Banner */}
       <section className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#F5F6FA] via-[#EEF0F8] to-[#E5E8F6] px-6 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
@@ -204,14 +240,14 @@ export default function HomePage() {
               <div className="mt-7 flex flex-wrap items-center gap-3.5">
                 <Link
                   href="/search"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#4338CA] transition !no-underline"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#4338CA] transition !no-underline"
                 >
                   <span>Shop Now</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link
                   href="/search?q=deals"
-                  className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] transition !no-underline"
+                  className="inline-flex cursor-pointer items-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] transition !no-underline"
                 >
                   Explore Deals
                 </Link>
@@ -226,7 +262,7 @@ export default function HomePage() {
                     <Link
                       key={item.objectID}
                       href={`/product/${encodeURIComponent(item.objectID)}`}
-                      className="group flex flex-col items-center justify-between rounded-2xl border border-white/80 bg-white/90 p-5 shadow-sm backdrop-blur hover:border-[#4F46E5]/40 transition !no-underline"
+                      className="group flex cursor-pointer flex-col items-center justify-between rounded-2xl border border-white/80 bg-white/90 p-5 shadow-sm backdrop-blur hover:border-[#4F46E5]/40 transition !no-underline"
                     >
                       <div className="flex h-40 w-full items-center justify-center p-2">
                         {item.image && (
@@ -262,7 +298,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. Shop by Category Strip (With Real Product Images) */}
+      {/* 2. Shop by Category Strip */}
       <section className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-extrabold text-[#111827] sm:text-xl">
@@ -270,7 +306,7 @@ export default function HomePage() {
           </h2>
           <Link
             href="/search"
-            className="text-xs font-bold text-[#4F46E5] hover:underline"
+            className="cursor-pointer text-xs font-bold text-[#4F46E5] hover:underline"
           >
             All Categories →
           </Link>
@@ -283,7 +319,7 @@ export default function HomePage() {
               <Link
                 key={cat.slug}
                 href={`/category/${cat.slug}`}
-                className="group flex flex-col items-center rounded-2xl border border-slate-100 bg-[#F5F6FA] p-4 text-center hover:border-[#4F46E5]/40 hover:bg-white hover:shadow-md transition !no-underline"
+                className="group flex cursor-pointer flex-col items-center rounded-2xl border border-slate-100 bg-[#F5F6FA] p-4 text-center hover:border-[#4F46E5]/40 hover:bg-white hover:shadow-md transition !no-underline"
               >
                 <div className="flex h-16 w-16 items-center justify-center rounded-xl bg-white p-2 shadow-2xs group-hover:scale-105 transition">
                   {imgSrc ? (
@@ -305,27 +341,28 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. "Small details. Big difference." 5-Card Bento Grid */}
-      <section className="mx-auto max-w-5xl px-4 pt-16 sm:px-6 lg:px-8">
+      {/* 3. "Small details. Big difference." 5-Card Bento Grid (Full max-w-7xl width matching other sections) */}
+      <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
         <div className="text-center">
           <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#4F46E5]">
             Five Ways To Upgrade
           </span>
-          <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-4xl">
+          <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl">
             Small details. Big difference.
           </h2>
           <p className="mt-2 text-xs sm:text-sm text-[#4B5563]">
-            Good design belongs in your everyday.
+            Precision-crafted accessories and gear to upgrade your everyday
+            workflow.
           </p>
         </div>
 
         {/* Top 2 Large Cards */}
-        <div className="mt-9 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2">
           {BENTO_TOP_ROW.map((card, idx) => (
             <Link
               key={card.title}
               href={card.href}
-              className="group relative flex h-72 sm:h-80 flex-col justify-between overflow-hidden rounded-xl bg-[#D8DCE3] p-6 text-white shadow-2xs hover:shadow-lg transition !no-underline"
+              className="group relative flex h-72 sm:h-80 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl bg-[#D8DCE3] p-6 text-white shadow-2xs hover:shadow-lg transition !no-underline"
             >
               <img
                 src={card.image}
@@ -347,7 +384,7 @@ export default function HomePage() {
                     {card.subtitle}
                   </p>
                 </div>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs group-hover:bg-[#4F46E5] transition">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs group-hover:bg-[#4F46E5] transition">
                   <ArrowRight className="h-4 w-4" />
                 </span>
               </div>
@@ -361,7 +398,7 @@ export default function HomePage() {
             <Link
               key={card.title}
               href={card.href}
-              className="group relative flex h-64 sm:h-72 flex-col justify-between overflow-hidden rounded-xl bg-[#D8DCE3] p-5 text-white shadow-2xs hover:shadow-lg transition !no-underline"
+              className="group relative flex h-64 sm:h-72 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl bg-[#D8DCE3] p-5 text-white shadow-2xs hover:shadow-lg transition !no-underline"
             >
               <img
                 src={card.image}
@@ -383,7 +420,7 @@ export default function HomePage() {
                     {card.subtitle}
                   </p>
                 </div>
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs group-hover:bg-[#4F46E5] transition">
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs group-hover:bg-[#4F46E5] transition">
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </div>
@@ -400,7 +437,7 @@ export default function HomePage() {
           </h2>
           <Link
             href="/search"
-            className="text-xs font-bold text-[#4F46E5] hover:underline"
+            className="cursor-pointer text-xs font-bold text-[#4F46E5] hover:underline"
           >
             View all →
           </Link>
@@ -418,8 +455,12 @@ export default function HomePage() {
         ) : (
           <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-6">
             {bestSellers.map((product) => {
-              const isAdded = addedId === product.objectID;
+              const cartQty = getItemQuantity(product.objectID);
               const cleanName = decodeHtml(product.name);
+              const productHref = `/product/${encodeURIComponent(
+                product.objectID
+              )}`;
+
               return (
                 <div
                   key={product.objectID}
@@ -431,8 +472,8 @@ export default function HomePage() {
                         New
                       </span>
                       <Link
-                        href={`/product/${encodeURIComponent(product.objectID)}`}
-                        className="flex h-full w-full items-center justify-center"
+                        href={productHref}
+                        className="flex h-full w-full cursor-pointer items-center justify-center"
                       >
                         {product.image ? (
                           <img
@@ -449,8 +490,8 @@ export default function HomePage() {
                     </div>
 
                     <Link
-                      href={`/product/${encodeURIComponent(product.objectID)}`}
-                      className="mt-3 block line-clamp-2 text-xs sm:text-sm font-bold text-[#111827] hover:text-[#4F46E5] !no-underline"
+                      href={productHref}
+                      className="mt-3 block cursor-pointer line-clamp-2 text-xs sm:text-sm font-bold text-[#111827] hover:text-[#4F46E5] !no-underline"
                     >
                       {cleanName}
                     </Link>
@@ -482,22 +523,45 @@ export default function HomePage() {
                     <span className="text-sm sm:text-base font-extrabold text-[#111827]">
                       ${Number(product.price || 0).toFixed(2)}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAdd(product)}
-                      aria-label={`Add ${cleanName} to cart`}
-                      className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${
-                        isAdded
-                          ? 'border-emerald-600 bg-emerald-600 text-white'
-                          : 'border-slate-200 bg-[#F5F6FA] text-[#111827] hover:border-[#4F46E5] hover:bg-[#4F46E5] hover:text-white'
-                      }`}
-                    >
-                      {isAdded ? (
-                        <Check className="h-4 w-4" />
-                      ) : (
+
+                    {cartQty > 0 ? (
+                      <div
+                        role="group"
+                        aria-label={`Quantity in cart for ${cleanName}`}
+                        className="inline-flex items-center rounded-lg border border-[#4F46E5] bg-[#EEF0F8] text-[#111827]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDecreaseQty(product.objectID, cartQty)
+                          }
+                          aria-label={`Decrease quantity of ${cleanName}`}
+                          className="cursor-pointer px-2 py-1 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white rounded-l-md transition"
+                        >
+                          −
+                        </button>
+                        <span className="min-w-6 text-center text-xs font-extrabold text-[#111827]">
+                          {cartQty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleIncreaseQty(product, cartQty)}
+                          aria-label={`Increase quantity of ${cleanName}`}
+                          className="cursor-pointer px-2 py-1 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white rounded-r-md transition"
+                        >
+                          +
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleIncreaseQty(product, 0)}
+                        aria-label={`Add ${cleanName} to cart`}
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-[#F5F6FA] text-[#111827] hover:border-[#4F46E5] hover:bg-[#4F46E5] hover:text-white transition"
+                      >
                         <ShoppingCart className="h-4 w-4" />
-                      )}
-                    </button>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
@@ -514,7 +578,7 @@ export default function HomePage() {
           </h2>
           <Link
             href="/search"
-            className="text-xs font-bold text-[#4F46E5] hover:underline"
+            className="cursor-pointer text-xs font-bold text-[#4F46E5] hover:underline"
           >
             View All →
           </Link>
@@ -527,7 +591,7 @@ export default function HomePage() {
               <Link
                 key={col.title}
                 href={col.href}
-                className={`group relative flex h-44 flex-col justify-between overflow-hidden rounded-2xl ${col.bgClass} p-5 border border-slate-200/60 hover:border-[#4F46E5]/40 hover:shadow-md transition !no-underline`}
+                className={`group relative flex h-44 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl ${col.bgClass} p-5 border border-slate-200/60 hover:border-[#4F46E5]/40 hover:shadow-md transition !no-underline`}
               >
                 <div>
                   <h3 className="text-base font-extrabold text-[#111827]">
@@ -563,7 +627,7 @@ export default function HomePage() {
           </h2>
           <Link
             href="/about"
-            className="text-xs font-bold text-[#4F46E5] hover:underline"
+            className="cursor-pointer text-xs font-bold text-[#4F46E5] hover:underline"
           >
             View all →
           </Link>
