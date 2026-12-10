@@ -17,7 +17,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-instantsearch": "^7.55.1",
-    "react-instantsearch-nextjs": "^1.4.17"
+    "react-instantsearch-nextjs": "^1.4.17",
+    "stripe": "^23.3.0"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
