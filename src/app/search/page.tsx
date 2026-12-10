@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import {
@@ -88,9 +88,14 @@ function getProductBadge(product: ProductHit): {
   return null;
 }
 
-function SearchResultsContent() {
+function SearchResultsContent({
+  initialQuery,
+  initialCategory,
+}: {
+  initialQuery: string;
+  initialCategory: string;
+}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const cartContext = useCart() as unknown as {
     items?: Array<{
       product?: ProductHit;
@@ -133,10 +138,6 @@ function SearchResultsContent() {
     }
   };
 
-  // URL-synced initial state
-  const initialQuery = searchParams.get('q') || '';
-  const initialCategory = searchParams.get('category') || '';
-
   const [queryInput, setQueryInput] = useState(initialQuery);
   const [activeQuery, setActiveQuery] = useState(initialQuery);
   const [selectedCategories, setSelectedCategories] = useState<string[]>(
@@ -148,40 +149,27 @@ function SearchResultsContent() {
   const [maxPrice, setMaxPrice] = useState('');
   const [freeShippingOnly, setFreeShippingOnly] = useState(false);
 
-  // Sorting, Pagination & HitsPerPage (15, 30, 35)
   const [sortBy, setSortBy] = useState<SortOption>('relevance');
   const [hitsPerPage, setHitsPerPage] = useState<number>(15);
   const [page, setPage] = useState<number>(0);
 
-  // Results & Facets
+  // Results & Facets (settledRequestKey tracks loading without synchronous setState in effect)
   const [hits, setHits] = useState<ProductHit[]>([]);
   const [totalHits, setTotalHits] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(0);
   const [categoryFacets, setCategoryFacets] = useState<Record<string, number>>({});
   const [brandFacets, setBrandFacets] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState<boolean>(true);
+  const [settledRequestKey, setSettledRequestKey] = useState<string>('');
 
-  // Live Autocomplete Suggestions (Top 3)
   const [suggestions, setSuggestions] = useState<string[]>(DEFAULT_SUGGESTIONS);
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const searchBoxRef = useRef<HTMLDivElement>(null);
 
-  // UI Toggles
   const [catOpen, setCatOpen] = useState(true);
   const [brandOpen, setBrandOpen] = useState(true);
   const [priceOpen, setPriceOpen] = useState(true);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
-
-  // Sync if URL query params change externally
-  useEffect(() => {
-    const qParam = searchParams.get('q') || '';
-    const catParam = searchParams.get('category') || '';
-    setQueryInput(qParam);
-    setActiveQuery(qParam);
-    setSelectedCategories(catParam ? [catParam] : []);
-    setPage(0);
-  }, [searchParams]);
 
   // Close autocomplete dropdown when clicking outside
   useEffect(() => {
@@ -209,98 +197,123 @@ function SearchResultsContent() {
     return () => clearTimeout(timer);
   }, [queryInput, activeQuery]);
 
-  const fetchSearchResults = useCallback(async () => {
-    setLoading(true);
-    try {
-      const facetFilters: (string | string[])[] = [];
+  const currentRequestKey = JSON.stringify({
+    activeQuery: activeQuery.trim(),
+    selectedCategories,
+    selectedBrands,
+    freeShippingOnly,
+    minPrice,
+    maxPrice,
+    hitsPerPage,
+    page,
+    sortBy,
+  });
 
-      if (selectedCategories.length > 0) {
-        facetFilters.push(
-          selectedCategories.map((cat) => `categories:${cat}`)
-        );
-      }
-      if (selectedBrands.length > 0) {
-        facetFilters.push(selectedBrands.map((brand) => `brand:${brand}`));
-      }
-      if (freeShippingOnly) {
-        facetFilters.push('free_shipping:true');
-      }
+  const loading = settledRequestKey !== currentRequestKey;
 
-      const numericFilters: string[] = [];
-      const minVal = parseFloat(minPrice);
-      const maxVal = parseFloat(maxPrice);
-      if (!Number.isNaN(minVal) && minVal >= 0) {
-        numericFilters.push(`price >= ${minVal}`);
-      }
-      if (!Number.isNaN(maxVal) && maxVal > 0) {
-        numericFilters.push(`price <= ${maxVal}`);
-      }
+  useEffect(() => {
+    let cancelled = false;
 
-      const { results } = await searchClient.search({
-        requests: [
-          {
-            indexName: ALGOLIA_INDEX_NAME,
-            query: activeQuery.trim(),
-            hitsPerPage,
-            page,
-            facets: ['categories', 'brand', 'free_shipping'],
-            facetFilters,
-            numericFilters,
-          },
-        ],
-      });
+    async function runSearch() {
+      try {
+        const facetFilters: (string | string[])[] = [];
 
-      const res = results[0] as {
-        hits?: ProductHit[];
-        nbHits?: number;
-        nbPages?: number;
-        facets?: {
-          categories?: Record<string, number>;
-          brand?: Record<string, number>;
+        if (selectedCategories.length > 0) {
+          facetFilters.push(
+            selectedCategories.map((cat) => `categories:${cat}`)
+          );
+        }
+        if (selectedBrands.length > 0) {
+          facetFilters.push(selectedBrands.map((brand) => `brand:${brand}`));
+        }
+        if (freeShippingOnly) {
+          facetFilters.push('free_shipping:true');
+        }
+
+        const numericFilters: string[] = [];
+        const minVal = parseFloat(minPrice);
+        const maxVal = parseFloat(maxPrice);
+        if (!Number.isNaN(minVal) && minVal >= 0) {
+          numericFilters.push(`price >= ${minVal}`);
+        }
+        if (!Number.isNaN(maxVal) && maxVal > 0) {
+          numericFilters.push(`price <= ${maxVal}`);
+        }
+
+        const { results } = await searchClient.search({
+          requests: [
+            {
+              indexName: ALGOLIA_INDEX_NAME,
+              query: activeQuery.trim(),
+              hitsPerPage,
+              page,
+              facets: ['categories', 'brand', 'free_shipping'],
+              facetFilters,
+              numericFilters,
+            },
+          ],
+        });
+
+        if (cancelled) return;
+
+        const res = results[0] as {
+          hits?: ProductHit[];
+          nbHits?: number;
+          nbPages?: number;
+          facets?: {
+            categories?: Record<string, number>;
+            brand?: Record<string, number>;
+          };
         };
-      };
 
-      const rawHits = res?.hits || [];
+        const rawHits = res?.hits || [];
+        const sortedHits = [...rawHits];
+        if (sortBy === 'price_asc') {
+          sortedHits.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+        } else if (sortBy === 'price_desc') {
+          sortedHits.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+        } else if (sortBy === 'popularity') {
+          sortedHits.sort(
+            (a, b) => Number(b.popularity || 0) - Number(a.popularity || 0)
+          );
+        }
 
-      const sortedHits = [...rawHits];
-      if (sortBy === 'price_asc') {
-        sortedHits.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
-      } else if (sortBy === 'price_desc') {
-        sortedHits.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
-      } else if (sortBy === 'popularity') {
-        sortedHits.sort(
-          (a, b) => Number(b.popularity || 0) - Number(a.popularity || 0)
-        );
+        setHits(sortedHits);
+        setTotalHits(res?.nbHits || 0);
+        setTotalPages(res?.nbPages || 0);
+        setCategoryFacets(res?.facets?.categories || {});
+        setBrandFacets(res?.facets?.brand || {});
+
+        if (activeQuery.trim()) {
+          const dynamicTitles = rawHits
+            .slice(0, 3)
+            .map((h) => decodeHtml(h.name).split(' - ')[0].trim());
+          const uniqueSuggestions = Array.from(
+            new Set([
+              ...dynamicTitles,
+              `${activeQuery.trim()} wireless`,
+              `${activeQuery.trim()} pro`,
+            ])
+          ).slice(0, 3);
+          setSuggestions(uniqueSuggestions);
+        } else {
+          setSuggestions(DEFAULT_SUGGESTIONS);
+        }
+      } catch (err) {
+        console.error('Error fetching search results:', err);
+      } finally {
+        if (!cancelled) {
+          setSettledRequestKey(currentRequestKey);
+        }
       }
-
-      setHits(sortedHits);
-      setTotalHits(res?.nbHits || 0);
-      setTotalPages(res?.nbPages || 0);
-      setCategoryFacets(res?.facets?.categories || {});
-      setBrandFacets(res?.facets?.brand || {});
-
-      // Build 3 live autocomplete suggestions from matching product titles/types
-      if (activeQuery.trim()) {
-        const dynamicTitles = rawHits
-          .slice(0, 3)
-          .map((h) => decodeHtml(h.name).split(' - ')[0].trim());
-        const uniqueSuggestions = Array.from(
-          new Set([
-            ...dynamicTitles,
-            `${activeQuery.trim()} wireless`,
-            `${activeQuery.trim()} pro`,
-          ])
-        ).slice(0, 3);
-        setSuggestions(uniqueSuggestions);
-      } else {
-        setSuggestions(DEFAULT_SUGGESTIONS);
-      }
-    } catch (err) {
-      console.error('Error fetching search results:', err);
-    } finally {
-      setLoading(false);
     }
+
+    runSearch();
+    return () => {
+      cancelled = true;
+    };
   }, [
+    currentRequestKey,
     activeQuery,
     selectedCategories,
     selectedBrands,
@@ -311,10 +324,6 @@ function SearchResultsContent() {
     page,
     sortBy,
   ]);
-
-  useEffect(() => {
-    fetchSearchResults();
-  }, [fetchSearchResults]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -376,7 +385,6 @@ function SearchResultsContent() {
 
   const renderFilterSections = (idPrefix: string) => (
     <div className="space-y-6">
-      {/* Categories Filter */}
       <div className="border-b border-slate-200/80 pb-5">
         <button
           type="button"
@@ -432,7 +440,6 @@ function SearchResultsContent() {
         )}
       </div>
 
-      {/* Brands Filter */}
       <div className="border-b border-slate-200/80 pb-5">
         <button
           type="button"
@@ -502,7 +509,6 @@ function SearchResultsContent() {
         )}
       </div>
 
-      {/* Price Range Filter */}
       <div className="border-b border-slate-200/80 pb-5">
         <button
           type="button"
@@ -588,7 +594,6 @@ function SearchResultsContent() {
         )}
       </div>
 
-      {/* Shipping Toggle */}
       <div>
         <span className="block text-sm font-bold text-[#111827]">Shipping</span>
         <label
@@ -617,12 +622,10 @@ function SearchResultsContent() {
 
   return (
     <div className="bg-white">
-      {/* 1. Dedicated On-Page Search Banner with Geometric Cube Pattern Background */}
       <section
         aria-label="Catalog search"
         className="relative z-30 border-b border-slate-200/80 bg-gradient-to-r from-[#F5F6FA] via-[#EEF0F8] to-[#F5F6FA]"
       >
-        {/* Geometric Isometric Cube Pattern SVG Overlay (clipped separately so dropdown never clips) */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -706,7 +709,6 @@ function SearchResultsContent() {
               </button>
             </form>
 
-            {/* Attached Bottom Autocomplete Panel (Floats cleanly above content below) */}
             {showSuggestions && suggestions.length > 0 ? (
               <div
                 role="listbox"
@@ -753,10 +755,8 @@ function SearchResultsContent() {
         </div>
       </section>
 
-      {/* 2. Main 2-Column Search Layout (Left Filters Sidebar + Right Product Grid) */}
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* LEFT SIDEBAR: Faceted Filters (Desktop) */}
           <aside
             aria-label="Product filters"
             className="hidden lg:block lg:col-span-3"
@@ -781,11 +781,8 @@ function SearchResultsContent() {
             </div>
           </aside>
 
-          {/* RIGHT CONTENT AREA: Active Pills, Sort/HitsPerPage Bar, Product Cards & Pagination */}
           <div className="lg:col-span-9">
-            {/* Top Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
-              {/* Left: Mobile Filter Trigger + Active Filter Pills */}
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -855,7 +852,6 @@ function SearchResultsContent() {
                 )}
               </div>
 
-              {/* Right: Sort By + Hits Per Page Dropdown (15, 30, 35) */}
               <div className="flex items-center gap-2.5 ml-auto">
                 <div>
                   <label htmlFor="sort-by-select" className="sr-only">
@@ -898,7 +894,6 @@ function SearchResultsContent() {
               </div>
             </div>
 
-            {/* Product Results Grid (2 Cols Mobile / 3 Cols Desktop) */}
             {loading ? (
               <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5">
                 {Array.from({ length: 6 }).map((_, idx) => (
@@ -945,7 +940,6 @@ function SearchResultsContent() {
                       className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:border-[#4F46E5]/50 hover:shadow-md transition"
                     >
                       <div>
-                        {/* Product Image Box with Top-Left Corner Badge */}
                         <div className="relative flex h-40 sm:h-48 items-center justify-center rounded-xl bg-[#F5F6FA] p-4">
                           {badge && (
                             <span
@@ -973,7 +967,6 @@ function SearchResultsContent() {
                           </Link>
                         </div>
 
-                        {/* Product Title */}
                         <h3 className="mt-3.5">
                           <Link
                             href={productHref}
@@ -983,13 +976,11 @@ function SearchResultsContent() {
                           </Link>
                         </h3>
 
-                        {/* 2-Line Short Description (No Reviews) */}
                         <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#4B5563]">
                           {cleanDesc}
                         </p>
                       </div>
 
-                      {/* Inline Bottom Row: Price + Persistent Add to Cart / - Qty + Stepper */}
                       <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                         <div className="flex items-baseline gap-1.5">
                           <span className="text-sm sm:text-base font-extrabold text-[#111827]">
@@ -1051,7 +1042,6 @@ function SearchResultsContent() {
               </div>
             )}
 
-            {/* Pagination Controls */}
             {totalPages > 1 && (
               <nav
                 aria-label="Search results pagination"
@@ -1107,7 +1097,6 @@ function SearchResultsContent() {
         </div>
       </div>
 
-      {/* 3. Big Full-Width FAQ Section Below Pagination (First Item Open by Default) */}
       <section
         aria-labelledby="search-faq-heading"
         className="border-t border-slate-200/80 bg-white"
@@ -1179,7 +1168,6 @@ function SearchResultsContent() {
         </div>
       </section>
 
-      {/* Mobile Bottom-Sheet Filter Drawer */}
       {mobileFiltersOpen && (
         <div
           role="dialog"
@@ -1231,6 +1219,20 @@ function SearchResultsContent() {
   );
 }
 
+function SearchResultsRouteSync() {
+  const searchParams = useSearchParams();
+  const initialQuery = searchParams.get('q') || '';
+  const initialCategory = searchParams.get('category') || '';
+
+  return (
+    <SearchResultsContent
+      key={`${initialQuery}|${initialCategory}`}
+      initialQuery={initialQuery}
+      initialCategory={initialCategory}
+    />
+  );
+}
+
 export default function SearchPage() {
   return (
     <Suspense
@@ -1240,7 +1242,7 @@ export default function SearchPage() {
         </div>
       }
     >
-      <SearchResultsContent />
+      <SearchResultsRouteSync />
     </Suspense>
   );
 }

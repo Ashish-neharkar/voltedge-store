@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
@@ -237,7 +237,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
     promoHref: '/search?q=deals',
   };
 
-  // Filter & Sort State
+  // Filter & Sort State (auto-resets on slug change because parent uses key={slug})
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('');
   const [selectedFacetCats, setSelectedFacetCats] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
@@ -250,14 +250,14 @@ function CategoryPageContent({ slug }: { slug: string }) {
   const [hitsPerPage, setHitsPerPage] = useState<number>(15);
   const [page, setPage] = useState<number>(0);
 
-  // Results & Facets
+  // Results & Facets (settledRequestKey tracks loading without synchronous setState in effect)
   const [heroShowcase, setHeroShowcase] = useState<ProductHit[]>([]);
   const [hits, setHits] = useState<ProductHit[]>([]);
   const [totalHits, setTotalHits] = useState<number>(0);
   const [totalPages, setTotalPages] = useState<number>(0);
   const [categoryFacets, setCategoryFacets] = useState<Record<string, number>>({});
   const [brandFacets, setBrandFacets] = useState<Record<string, number>>({});
-  const [loading, setLoading] = useState<boolean>(true);
+  const [settledRequestKey, setSettledRequestKey] = useState<string>('');
 
   // UI Accordions & Mobile Drawer
   const [catOpen, setCatOpen] = useState(true);
@@ -296,101 +296,119 @@ function CategoryPageContent({ slug }: { slug: string }) {
     }
   };
 
-  // Reset filters when navigating between categories
+  const currentRequestKey = JSON.stringify({
+    baseQuery: dept.baseQuery,
+    algoliaCategory: dept.algoliaCategory || '',
+    selectedSubcategory,
+    selectedFacetCats,
+    selectedBrands,
+    freeShippingOnly,
+    minPrice,
+    maxPrice,
+    hitsPerPage,
+    page,
+    sortBy,
+  });
+
+  const loading = settledRequestKey !== currentRequestKey;
+
   useEffect(() => {
-    setSelectedSubcategory('');
-    setSelectedFacetCats([]);
-    setSelectedBrands([]);
-    setBrandSearch('');
-    setMinPrice('');
-    setMaxPrice('');
-    setFreeShippingOnly(false);
-    setPage(0);
-  }, [slug]);
+    let cancelled = false;
 
-  const fetchCategoryResults = useCallback(async () => {
-    setLoading(true);
-    try {
-      const effectiveQuery = selectedSubcategory
-        ? `${dept.baseQuery} ${selectedSubcategory}`.trim()
-        : dept.baseQuery;
+    async function loadCategory() {
+      try {
+        const effectiveQuery = selectedSubcategory
+          ? `${dept.baseQuery} ${selectedSubcategory}`.trim()
+          : dept.baseQuery;
 
-      const facetFilters: (string | string[])[] = [];
-      if (dept.algoliaCategory) {
-        facetFilters.push(`categories:${dept.algoliaCategory}`);
-      }
-      if (selectedFacetCats.length > 0) {
-        facetFilters.push(selectedFacetCats.map((c) => `categories:${c}`));
-      }
-      if (selectedBrands.length > 0) {
-        facetFilters.push(selectedBrands.map((b) => `brand:${b}`));
-      }
-      if (freeShippingOnly) {
-        facetFilters.push('free_shipping:true');
-      }
+        const facetFilters: (string | string[])[] = [];
+        if (dept.algoliaCategory) {
+          facetFilters.push(`categories:${dept.algoliaCategory}`);
+        }
+        if (selectedFacetCats.length > 0) {
+          facetFilters.push(selectedFacetCats.map((c) => `categories:${c}`));
+        }
+        if (selectedBrands.length > 0) {
+          facetFilters.push(selectedBrands.map((b) => `brand:${b}`));
+        }
+        if (freeShippingOnly) {
+          facetFilters.push('free_shipping:true');
+        }
 
-      const numericFilters: string[] = [];
-      const minVal = parseFloat(minPrice);
-      const maxVal = parseFloat(maxPrice);
-      if (!Number.isNaN(minVal) && minVal >= 0) {
-        numericFilters.push(`price >= ${minVal}`);
-      }
-      if (!Number.isNaN(maxVal) && maxVal > 0) {
-        numericFilters.push(`price <= ${maxVal}`);
-      }
+        const numericFilters: string[] = [];
+        const minVal = parseFloat(minPrice);
+        const maxVal = parseFloat(maxPrice);
+        if (!Number.isNaN(minVal) && minVal >= 0) {
+          numericFilters.push(`price >= ${minVal}`);
+        }
+        if (!Number.isNaN(maxVal) && maxVal > 0) {
+          numericFilters.push(`price <= ${maxVal}`);
+        }
 
-      const { results } = await searchClient.search({
-        requests: [
-          {
-            indexName: ALGOLIA_INDEX_NAME,
-            query: effectiveQuery,
-            hitsPerPage,
-            page,
-            facets: ['categories', 'brand', 'free_shipping'],
-            facetFilters,
-            numericFilters,
-          },
-        ],
-      });
+        const { results } = await searchClient.search({
+          requests: [
+            {
+              indexName: ALGOLIA_INDEX_NAME,
+              query: effectiveQuery,
+              hitsPerPage,
+              page,
+              facets: ['categories', 'brand', 'free_shipping'],
+              facetFilters,
+              numericFilters,
+            },
+          ],
+        });
 
-      const res = results[0] as {
-        hits?: ProductHit[];
-        nbHits?: number;
-        nbPages?: number;
-        facets?: {
-          categories?: Record<string, number>;
-          brand?: Record<string, number>;
+        if (cancelled) return;
+
+        const res = results[0] as {
+          hits?: ProductHit[];
+          nbHits?: number;
+          nbPages?: number;
+          facets?: {
+            categories?: Record<string, number>;
+            brand?: Record<string, number>;
+          };
         };
-      };
 
-      const rawHits = res?.hits || [];
-      const sortedHits = [...rawHits];
-      if (sortBy === 'price_asc') {
-        sortedHits.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
-      } else if (sortBy === 'price_desc') {
-        sortedHits.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
-      } else if (sortBy === 'popularity') {
-        sortedHits.sort(
-          (a, b) => Number(b.popularity || 0) - Number(a.popularity || 0)
-        );
+        const rawHits = res?.hits || [];
+        const sortedHits = [...rawHits];
+        if (sortBy === 'price_asc') {
+          sortedHits.sort((a, b) => Number(a.price || 0) - Number(b.price || 0));
+        } else if (sortBy === 'price_desc') {
+          sortedHits.sort((a, b) => Number(b.price || 0) - Number(a.price || 0));
+        } else if (sortBy === 'popularity') {
+          sortedHits.sort(
+            (a, b) => Number(b.popularity || 0) - Number(a.popularity || 0)
+          );
+        }
+
+        setHits(sortedHits);
+        setTotalHits(res?.nbHits || 0);
+        setTotalPages(res?.nbPages || 0);
+        setCategoryFacets(res?.facets?.categories || {});
+        setBrandFacets(res?.facets?.brand || {});
+
+        if (page === 0 && !selectedSubcategory && rawHits.length > 0) {
+          setHeroShowcase(rawHits.slice(0, 2));
+        }
+      } catch (err) {
+        console.error('Error loading category products:', err);
+      } finally {
+        if (!cancelled) {
+          setSettledRequestKey(currentRequestKey);
+        }
       }
-
-      setHits(sortedHits);
-      setTotalHits(res?.nbHits || 0);
-      setTotalPages(res?.nbPages || 0);
-      setCategoryFacets(res?.facets?.categories || {});
-      setBrandFacets(res?.facets?.brand || {});
-
-      if (page === 0 && !selectedSubcategory && rawHits.length > 0) {
-        setHeroShowcase(rawHits.slice(0, 2));
-      }
-    } catch (err) {
-      console.error('Error loading category products:', err);
-    } finally {
-      setLoading(false);
     }
+
+    loadCategory();
+    return () => {
+      cancelled = true;
+    };
   }, [
+    currentRequestKey,
     dept.baseQuery,
+    dept.algoliaCategory,
     selectedSubcategory,
     selectedFacetCats,
     selectedBrands,
@@ -401,10 +419,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
     page,
     sortBy,
   ]);
-
-  useEffect(() => {
-    fetchCategoryResults();
-  }, [fetchCategoryResults]);
 
   const toggleFacetCat = (cat: string) => {
     setPage(0);
@@ -449,7 +463,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
 
   const renderFilterSections = (idPrefix: string) => (
     <div className="space-y-6">
-      {/* Sub-Categories Filter */}
       <div className="border-b border-slate-200/80 pb-5">
         <button
           type="button"
@@ -502,7 +515,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
         )}
       </div>
 
-      {/* Brands Filter */}
       <div className="border-b border-slate-200/80 pb-5">
         <button
           type="button"
@@ -572,7 +584,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
         )}
       </div>
 
-      {/* Price Range Filter */}
       <div className="border-b border-slate-200/80 pb-5">
         <button
           type="button"
@@ -637,7 +648,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
         )}
       </div>
 
-      {/* Free Shipping Toggle */}
       <div>
         <span className="block text-sm font-bold text-[#111827]">Shipping</span>
         <label
@@ -666,11 +676,9 @@ function CategoryPageContent({ slug }: { slug: string }) {
 
   return (
     <div className="bg-white">
-      {/* 1. Editorial Category Hero Banner (Exact height & padding matching Homepage Hero) */}
       <section className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#F5F6FA] via-[#EEF0F8] to-[#E5E8F6] px-6 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-            {/* Left Editorial Copy */}
             <div className="lg:col-span-6">
               <nav
                 aria-label="Breadcrumb"
@@ -721,7 +729,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
               </div>
             </div>
 
-            {/* Right Visual Showcase Cards matching Homepage Hero */}
             <div className="lg:col-span-6">
               <div className="grid grid-cols-2 gap-4">
                 {heroShowcase.length > 0 ? (
@@ -765,7 +772,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
         </div>
       </section>
 
-      {/* 2. Quick Subcategory Filter Pills */}
       <section
         aria-label="Subcategory filters"
         className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8"
@@ -809,13 +815,11 @@ function CategoryPageContent({ slug }: { slug: string }) {
         </div>
       </section>
 
-      {/* 3. Main 2-Column Category Catalog (Left Filters Sidebar + Right Product Grid) */}
       <div
         ref={catalogRef}
         className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
       >
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-          {/* LEFT SIDEBAR: Faceted Filters (Desktop) */}
           <aside
             aria-label="Category filters"
             className="hidden lg:block lg:col-span-3"
@@ -840,9 +844,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
             </div>
           </aside>
 
-          {/* RIGHT CONTENT AREA: Toolbar, Product Grid & Pagination */}
           <div className="lg:col-span-9">
-            {/* Top Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
@@ -874,7 +876,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
                 )}
               </div>
 
-              {/* Sort By + Hits Per Page Dropdown (15, 30, 35) */}
               <div className="flex items-center gap-2.5 ml-auto">
                 <div>
                   <label htmlFor="cat-sort-select" className="sr-only">
@@ -917,7 +918,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
               </div>
             </div>
 
-            {/* Product Results Grid */}
             {loading ? (
               <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5">
                 {Array.from({ length: 6 }).map((_, idx) => (
@@ -1065,7 +1065,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
               </div>
             )}
 
-            {/* Pagination Controls */}
             {totalPages > 1 && (
               <nav
                 aria-label="Category pagination"
@@ -1121,13 +1120,11 @@ function CategoryPageContent({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {/* 4. Full-Width Split Promotional Banner Below Pagination (Matching Reference Screenshot) */}
       <section
         aria-label="Limited promotional offer"
         className="mx-auto max-w-7xl px-4 pt-10 pb-4 sm:px-6 lg:px-8"
       >
         <div className="grid grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/80 shadow-sm md:grid-cols-12">
-          {/* Left Visual Showcase Half */}
           <div className="relative flex min-h-[240px] items-center justify-center bg-gradient-to-br from-[#F5F6FA] via-[#EEF0F8] to-[#E0E7FF] p-8 md:col-span-5">
             {promoImageProduct?.image ? (
               <img
@@ -1140,7 +1137,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
             )}
           </div>
 
-          {/* Right Dark Slate Offer Copy Half */}
           <div className="flex flex-col justify-center bg-[#0F172A] px-8 py-10 text-white sm:px-12 md:col-span-7">
             <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-300">
               LIMITED OFFER
@@ -1164,7 +1160,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
         </div>
       </section>
 
-      {/* Mobile Bottom-Sheet Filter Drawer */}
       {mobileFiltersOpen && (
         <div
           role="dialog"

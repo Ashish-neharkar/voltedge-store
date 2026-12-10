@@ -93,15 +93,18 @@ export default function CustomCheckoutPage() {
 
     const cleanDigits = cardNumber.replace(/\s+/g, '');
     if (cleanDigits.length < 15) {
-      setErrorMsg('Please enter a valid 16-digit card number (or click Fill Test Details).');
+      setErrorMsg(
+        'Please enter a valid 16-digit card number (or click Fill Test Details).'
+      );
       return;
     }
 
     setProcessing(true);
     setErrorMsg('');
 
+    const fallbackId = `cs_test_${crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
+
     try {
-      // Create a real Stripe Checkout Session server-side to validate & log test intent
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -109,8 +112,7 @@ export default function CustomCheckoutPage() {
       });
 
       const data = await res.json();
-      const orderRef =
-        data?.sessionId || `cs_test_${Date.now().toString(36)}`;
+      const orderRef = data?.sessionId || fallbackId;
 
       setTimeout(() => {
         if (typeof cartContext.clearCart === 'function') {
@@ -121,8 +123,7 @@ export default function CustomCheckoutPage() {
         );
       }, 650);
     } catch {
-      const fallbackRef = `cs_test_${Date.now().toString(36)}`;
-      router.push(`/checkout/success?session_id=${fallbackRef}`);
+      router.push(`/checkout/success?session_id=${fallbackId}`);
     }
   };
 
@@ -139,7 +140,7 @@ export default function CustomCheckoutPage() {
       });
       const data = await res.json();
       if (res.ok && data.url) {
-        window.location.href = data.url;
+        window.location.assign(data.url);
         return;
       }
       setErrorMsg(data.error || 'Unable to launch Stripe Hosted Checkout.');
