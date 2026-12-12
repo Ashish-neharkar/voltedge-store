@@ -49,6 +49,7 @@ function CartPageContent() {
     }>;
     updateQuantity?: (objectID: string, quantity: number) => void;
     removeFromCart?: (objectID: string) => void;
+    clearCart?: () => void;
   };
 
   const normalizedItems: NormalizedCartItem[] = Array.isArray(cartContext.items)
@@ -74,6 +75,16 @@ function CartPageContent() {
   const totalAmount = subtotal + shippingCost;
   const remainingForFreeShip = Math.max(0, 99 - subtotal);
 
+  const handleClearCart = () => {
+    if (typeof cartContext.clearCart === 'function') {
+      cartContext.clearCart();
+    } else if (typeof cartContext.removeFromCart === 'function') {
+      normalizedItems.forEach((item) =>
+        cartContext.removeFromCart?.(item.objectID)
+      );
+    }
+  };
+
   return (
     <div className="bg-white">
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -89,13 +100,26 @@ function CartPageContent() {
             </p>
           </div>
 
-          <Link
-            href="/search"
-            className="inline-flex cursor-pointer items-center gap-1.5 text-xs sm:text-sm font-bold text-[#4F46E5] hover:underline"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Continue Shopping</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-3">
+            {normalizedItems.length > 0 && (
+              <button
+                type="button"
+                onClick={handleClearCart}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-red-200 bg-red-50/70 px-3.5 py-2 text-xs font-bold text-red-600 hover:bg-red-600 hover:text-white transition"
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Clear Cart</span>
+              </button>
+            )}
+
+            <Link
+              href="/search"
+              className="inline-flex cursor-pointer items-center gap-1.5 text-xs sm:text-sm font-bold text-[#4F46E5] hover:underline"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              <span>Continue Shopping</span>
+            </Link>
+          </div>
         </div>
 
         {wasCanceled && (

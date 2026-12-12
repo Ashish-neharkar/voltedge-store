@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { searchClient, ALGOLIA_INDEX_NAME, ProductHit } from '@/lib/algolia';
 import { useCart } from '@/context/CartContext';
+import { useChat } from '@/context/ChatContext';
 
 function decodeHtml(str: string): string {
   return str
@@ -210,6 +211,7 @@ function formatSlugTitle(slug: string): string {
 
 function CategoryPageContent({ slug }: { slug: string }) {
   const catalogRef = useRef<HTMLDivElement>(null);
+  const { isChatOpen } = useChat();
   const cartContext = useCart() as unknown as {
     items?: Array<{
       product?: ProductHit;
@@ -237,7 +239,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
     promoHref: '/search?q=deals',
   };
 
-  // Filter & Sort State (auto-resets on slug change because parent uses key={slug})
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>('');
   const [selectedFacetCats, setSelectedFacetCats] = useState<string[]>([]);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
@@ -247,10 +248,9 @@ function CategoryPageContent({ slug }: { slug: string }) {
   const [freeShippingOnly, setFreeShippingOnly] = useState(false);
 
   const [sortBy, setSortBy] = useState<SortOption>('relevance');
-  const [hitsPerPage, setHitsPerPage] = useState<number>(15);
+  const [hitsPerPage, setHitsPerPage] = useState<number>(12);
   const [page, setPage] = useState<number>(0);
 
-  // Results & Facets (settledRequestKey tracks loading without synchronous setState in effect)
   const [heroShowcase, setHeroShowcase] = useState<ProductHit[]>([]);
   const [hits, setHits] = useState<ProductHit[]>([]);
   const [totalHits, setTotalHits] = useState<number>(0);
@@ -259,7 +259,6 @@ function CategoryPageContent({ slug }: { slug: string }) {
   const [brandFacets, setBrandFacets] = useState<Record<string, number>>({});
   const [settledRequestKey, setSettledRequestKey] = useState<string>('');
 
-  // UI Accordions & Mobile Drawer
   const [catOpen, setCatOpen] = useState(true);
   const [brandOpen, setBrandOpen] = useState(true);
   const [priceOpen, setPriceOpen] = useState(true);
@@ -462,8 +461,9 @@ function CategoryPageContent({ slug }: { slug: string }) {
   const categoryEntries = Object.entries(categoryFacets).slice(0, 8);
 
   const renderFilterSections = (idPrefix: string) => (
-    <div className="space-y-6">
-      <div className="border-b border-slate-200/80 pb-5">
+    <div className="min-w-0 space-y-6">
+      {/* Sub-Categories Filter */}
+      <div className="min-w-0 border-b border-slate-200/80 pb-5">
         <button
           type="button"
           onClick={() => setCatOpen((prev) => !prev)}
@@ -473,40 +473,38 @@ function CategoryPageContent({ slug }: { slug: string }) {
         >
           <span>Categories</span>
           {catOpen ? (
-            <ChevronUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <ChevronUp className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
           )}
         </button>
 
         {catOpen && (
-          <fieldset id={`${idPrefix}-cat-panel`} className="mt-3 space-y-2">
+          <fieldset id={`${idPrefix}-cat-panel`} className="mt-3 min-w-0 space-y-2">
             <legend className="sr-only">Filter by Subcategory</legend>
             {categoryEntries.length === 0 ? (
               <p className="text-xs text-[#4B5563]">No subcategories</p>
             ) : (
-              categoryEntries.map(([cat, count]) => {
+              categoryEntries.map(([cat]) => {
                 const checkboxId = `${idPrefix}-cat-${cat.replace(/\s+/g, '-')}`;
                 const checked = selectedFacetCats.includes(cat);
                 return (
                   <label
                     key={cat}
                     htmlFor={checkboxId}
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded-lg py-1 text-xs text-[#4B5563] hover:text-[#111827]"
+                    title={cat}
+                    className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg py-1 text-xs text-[#4B5563] hover:text-[#111827]"
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <input
-                        id={checkboxId}
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleFacetCat(cat)}
-                        className="h-4 w-4 cursor-pointer rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]"
-                      />
-                      <span className="truncate font-medium text-[#111827]">
-                        {cat}
-                      </span>
+                    <input
+                      id={checkboxId}
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleFacetCat(cat)}
+                      className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]"
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium text-[#111827]">
+                      {cat}
                     </span>
-                    <span className="text-[11px] text-slate-500">{count}</span>
                   </label>
                 );
               })
@@ -515,7 +513,8 @@ function CategoryPageContent({ slug }: { slug: string }) {
         )}
       </div>
 
-      <div className="border-b border-slate-200/80 pb-5">
+      {/* Brands Filter */}
+      <div className="min-w-0 border-b border-slate-200/80 pb-5">
         <button
           type="button"
           onClick={() => setBrandOpen((prev) => !prev)}
@@ -525,14 +524,14 @@ function CategoryPageContent({ slug }: { slug: string }) {
         >
           <span>Brands</span>
           {brandOpen ? (
-            <ChevronUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <ChevronUp className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
           )}
         </button>
 
         {brandOpen && (
-          <div id={`${idPrefix}-brand-panel`} className="mt-3 space-y-2.5">
+          <div id={`${idPrefix}-brand-panel`} className="mt-3 min-w-0 space-y-2.5">
             <label htmlFor={`${idPrefix}-brand-search`} className="sr-only">
               Search brands
             </label>
@@ -545,12 +544,12 @@ function CategoryPageContent({ slug }: { slug: string }) {
               className="w-full rounded-lg border border-slate-200 bg-[#F5F6FA] px-3 py-1.5 text-xs text-[#111827] placeholder-slate-400 focus:border-[#4F46E5] focus:bg-white focus:outline-none"
             />
 
-            <fieldset className="max-h-52 space-y-1.5 overflow-y-auto pr-1">
+            <fieldset className="max-h-52 min-w-0 space-y-1.5 overflow-y-auto pr-1">
               <legend className="sr-only">Filter by Brand</legend>
               {filteredBrandEntries.length === 0 ? (
                 <p className="text-xs text-[#4B5563]">No matching brands</p>
               ) : (
-                filteredBrandEntries.map(([brand, count]) => {
+                filteredBrandEntries.map(([brand]) => {
                   const checkboxId = `${idPrefix}-brand-${brand.replace(
                     /\s+/g,
                     '-'
@@ -560,21 +559,19 @@ function CategoryPageContent({ slug }: { slug: string }) {
                     <label
                       key={brand}
                       htmlFor={checkboxId}
-                      className="flex cursor-pointer items-center justify-between gap-2 rounded-lg py-1 text-xs text-[#4B5563] hover:text-[#111827]"
+                      title={brand}
+                      className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg py-1 text-xs text-[#4B5563] hover:text-[#111827]"
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <input
-                          id={checkboxId}
-                          type="checkbox"
-                          checked={checked}
-                          onChange={() => toggleBrand(brand)}
-                          className="h-4 w-4 cursor-pointer rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]"
-                        />
-                        <span className="truncate font-medium text-[#111827]">
-                          {brand}
-                        </span>
+                      <input
+                        id={checkboxId}
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleBrand(brand)}
+                        className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]"
+                      />
+                      <span className="min-w-0 flex-1 truncate font-medium text-[#111827]">
+                        {brand}
                       </span>
-                      <span className="text-[11px] text-slate-500">{count}</span>
                     </label>
                   );
                 })
@@ -584,7 +581,8 @@ function CategoryPageContent({ slug }: { slug: string }) {
         )}
       </div>
 
-      <div className="border-b border-slate-200/80 pb-5">
+      {/* Price Range Filter */}
+      <div className="min-w-0 border-b border-slate-200/80 pb-5">
         <button
           type="button"
           onClick={() => setPriceOpen((prev) => !prev)}
@@ -594,15 +592,15 @@ function CategoryPageContent({ slug }: { slug: string }) {
         >
           <span>Price Range</span>
           {priceOpen ? (
-            <ChevronUp className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <ChevronUp className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
           ) : (
-            <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
+            <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
           )}
         </button>
 
         {priceOpen && (
           <div id={`${idPrefix}-price-panel`} className="mt-3 space-y-3">
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               <div>
                 <label
                   htmlFor={`${idPrefix}-min-price`}
@@ -648,11 +646,12 @@ function CategoryPageContent({ slug }: { slug: string }) {
         )}
       </div>
 
+      {/* Free Shipping Toggle */}
       <div>
         <span className="block text-sm font-bold text-[#111827]">Shipping</span>
         <label
           htmlFor={`${idPrefix}-free-shipping`}
-          className="mt-3 flex cursor-pointer items-center justify-between"
+          className="mt-3 flex cursor-pointer items-center justify-between gap-2"
         >
           <span className="text-xs font-medium text-[#4B5563]">
             Free Shipping Only
@@ -665,7 +664,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
               setFreeShippingOnly(e.target.checked);
               setPage(0);
             }}
-            className="h-4 w-4 cursor-pointer rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]"
+            className="h-4 w-4 shrink-0 cursor-pointer rounded border-slate-300 text-[#4F46E5] focus:ring-[#4F46E5]"
           />
         </label>
       </div>
@@ -676,9 +675,11 @@ function CategoryPageContent({ slug }: { slug: string }) {
 
   return (
     <div className="bg-white">
+      {/* 1. Editorial Category Hero Banner (Inline CTA buttons on all screen widths) */}
       <section className="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#F5F6FA] via-[#EEF0F8] to-[#E5E8F6] px-6 py-10 sm:px-12 sm:py-14 lg:px-16 lg:py-16">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#F5F6FA] via-[#EEF0F8] to-[#E5E8F6] px-5 py-8 sm:px-10 sm:py-12 lg:px-12 lg:py-14">
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
+            {/* Left Editorial Copy */}
             <div className="lg:col-span-6">
               <nav
                 aria-label="Breadcrumb"
@@ -701,44 +702,46 @@ function CategoryPageContent({ slug }: { slug: string }) {
                 <span>Department Collection</span>
               </span>
 
-              <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-[#111827] sm:text-5xl sm:leading-[1.12]">
+              <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-4xl xl:text-5xl sm:leading-[1.12]">
                 {dept.headline}
               </h1>
 
-              <p className="mt-4 max-w-lg text-base leading-relaxed text-[#4B5563]">
+              <p className="mt-3 max-w-lg text-sm sm:text-base leading-relaxed text-[#4B5563]">
                 {dept.subtitle}
               </p>
 
-              <div className="mt-7 flex flex-wrap items-center gap-3.5">
+              {/* Always-Inline CTA Row (Shop Featured + View Full Catalog) */}
+              <div className="mt-6 flex flex-row items-center gap-2.5 sm:gap-3">
                 <button
                   type="button"
                   onClick={() =>
                     catalogRef.current?.scrollIntoView({ behavior: 'smooth' })
                   }
-                  className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#4F46E5] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[#4338CA] transition"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#4F46E5] px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#4338CA] transition sm:px-5 sm:py-3 sm:text-sm"
                 >
                   <span>Shop Featured</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
                 </button>
                 <Link
                   href="/search"
-                  className="inline-flex cursor-pointer items-center rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-bold text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] transition !no-underline"
+                  className="inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-[#111827] hover:border-[#4F46E5] hover:text-[#4F46E5] transition !no-underline sm:px-5 sm:py-3 sm:text-sm"
                 >
                   View Full Catalog
                 </Link>
               </div>
             </div>
 
+            {/* Right Visual Showcase Cards */}
             <div className="lg:col-span-6">
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
                 {heroShowcase.length > 0 ? (
                   heroShowcase.map((item) => (
                     <Link
                       key={item.objectID}
                       href={`/product/${encodeURIComponent(item.objectID)}`}
-                      className="group flex cursor-pointer flex-col items-center justify-between rounded-2xl border border-white/80 bg-white/90 p-5 shadow-sm backdrop-blur hover:border-[#4F46E5]/40 transition !no-underline"
+                      className="group flex cursor-pointer flex-col items-center justify-between rounded-2xl border border-white/80 bg-white/90 p-4 sm:p-5 shadow-sm backdrop-blur hover:border-[#4F46E5]/40 transition !no-underline"
                     >
-                      <div className="flex h-40 w-full items-center justify-center p-2">
+                      <div className="flex h-36 sm:h-40 w-full items-center justify-center p-2">
                         {item.image && (
                           <img
                             src={item.image}
@@ -748,7 +751,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
                         )}
                       </div>
                       <div className="mt-3 w-full text-left">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#4F46E5]">
+                        <span className="block truncate text-[10px] font-bold uppercase tracking-wider text-[#4F46E5]">
                           {item.brand || dept.label}
                         </span>
                         <p className="line-clamp-1 text-xs font-bold text-[#111827]">
@@ -762,8 +765,8 @@ function CategoryPageContent({ slug }: { slug: string }) {
                   ))
                 ) : (
                   <>
-                    <div className="h-56 animate-pulse rounded-2xl bg-white/70" />
-                    <div className="h-56 animate-pulse rounded-2xl bg-white/70" />
+                    <div className="h-52 animate-pulse rounded-2xl bg-white/70" />
+                    <div className="hidden sm:block h-52 animate-pulse rounded-2xl bg-white/70" />
                   </>
                 )}
               </div>
@@ -772,6 +775,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
         </div>
       </section>
 
+      {/* 2. Quick Subcategory Filter Pills */}
       <section
         aria-label="Subcategory filters"
         className="mx-auto max-w-7xl px-4 pt-8 sm:px-6 lg:px-8"
@@ -815,17 +819,21 @@ function CategoryPageContent({ slug }: { slug: string }) {
         </div>
       </section>
 
+      {/* 3. Main 2-Column Category Catalog */}
       <div
         ref={catalogRef}
         className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
       >
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* LEFT SIDEBAR: Faceted Filters (Widens to 4 cols when AI panel is open so labels never cut off) */}
           <aside
             aria-label="Category filters"
-            className="hidden lg:block lg:col-span-3"
+            className={`hidden lg:block min-w-0 ${
+              isChatOpen ? 'lg:col-span-4' : 'lg:col-span-3'
+            }`}
           >
-            <div className="sticky top-24 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-              <div className="mb-5 flex items-center justify-between border-b border-slate-100 pb-3.5">
+            <div className="sticky top-24 rounded-2xl border border-slate-200/90 bg-white p-4 xl:p-5 shadow-2xs">
+              <div className="mb-5 flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
                 <h2 className="text-base font-extrabold text-[#111827]">
                   Filters
                 </h2>
@@ -835,7 +843,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
                     onClick={clearAllFilters}
                     className="cursor-pointer text-xs font-semibold text-[#4F46E5] hover:underline"
                   >
-                    Clear filters
+                    Clear
                   </button>
                 )}
               </div>
@@ -844,7 +852,13 @@ function CategoryPageContent({ slug }: { slug: string }) {
             </div>
           </aside>
 
-          <div className="lg:col-span-9">
+          {/* RIGHT CONTENT AREA: Toolbar, Responsive Product Grid & Pagination */}
+          <div
+            className={`min-w-0 ${
+              isChatOpen ? 'lg:col-span-8' : 'lg:col-span-9'
+            }`}
+          >
+            {/* Top Toolbar */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
@@ -876,7 +890,8 @@ function CategoryPageContent({ slug }: { slug: string }) {
                 )}
               </div>
 
-              <div className="flex items-center gap-2.5 ml-auto">
+              {/* Sort By + Hits Per Page Dropdown (12, 24, 36) */}
+              <div className="flex items-center gap-2 ml-auto">
                 <div>
                   <label htmlFor="cat-sort-select" className="sr-only">
                     Sort products by
@@ -888,7 +903,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
                       setSortBy(e.target.value as SortOption);
                       setPage(0);
                     }}
-                    className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#111827] focus:border-[#4F46E5] focus:outline-none"
+                    className="cursor-pointer rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#4F46E5] focus:outline-none sm:px-3"
                   >
                     <option value="relevance">Sort by: Relevance</option>
                     <option value="popularity">Sort by: Most Popular</option>
@@ -908,18 +923,23 @@ function CategoryPageContent({ slug }: { slug: string }) {
                       setHitsPerPage(Number(e.target.value));
                       setPage(0);
                     }}
-                    className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-[#111827] focus:border-[#4F46E5] focus:outline-none"
+                    className="cursor-pointer rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-[#111827] focus:border-[#4F46E5] focus:outline-none sm:px-3"
                   >
-                    <option value={15}>15 per page</option>
-                    <option value={30}>30 per page</option>
-                    <option value={35}>35 per page</option>
+                    <option value={12}>12 per page</option>
+                    <option value={24}>24 per page</option>
+                    <option value={36}>36 per page</option>
                   </select>
                 </div>
               </div>
             </div>
 
+            {/* Responsive Product Grid: 1 col mobile, 2 cols tablet, 3 cols desktop (2 cols when AI panel open) */}
             {loading ? (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5">
+              <div
+                className={`grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 ${
+                  isChatOpen ? 'lg:grid-cols-2' : 'lg:grid-cols-3'
+                }`}
+              >
                 {Array.from({ length: 6 }).map((_, idx) => (
                   <div
                     key={idx}
@@ -944,7 +964,11 @@ function CategoryPageContent({ slug }: { slug: string }) {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-5">
+              <div
+                className={`grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 ${
+                  isChatOpen ? 'lg:grid-cols-2' : 'lg:grid-cols-3'
+                }`}
+              >
                 {hits.map((product) => {
                   const cartQty = getItemQuantity(product.objectID);
                   const cleanName = decodeHtml(product.name);
@@ -960,10 +984,10 @@ function CategoryPageContent({ slug }: { slug: string }) {
                   return (
                     <article
                       key={product.objectID}
-                      className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-2xs hover:border-[#4F46E5]/50 hover:shadow-md transition"
+                      className="group flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-2xs hover:border-[#4F46E5]/50 hover:shadow-md transition"
                     >
                       <div>
-                        <div className="relative flex h-40 sm:h-48 items-center justify-center rounded-xl bg-[#F5F6FA] p-4">
+                        <div className="relative flex h-44 sm:h-48 items-center justify-center rounded-xl bg-[#F5F6FA] p-4">
                           {badge && (
                             <span
                               className={`absolute left-2.5 top-2.5 z-10 rounded-md px-2.5 py-0.5 text-[10px] font-bold tracking-wide ${badge.className}`}
@@ -993,7 +1017,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
                         <h3 className="mt-3.5">
                           <Link
                             href={productHref}
-                            className="line-clamp-1 cursor-pointer text-xs sm:text-sm font-bold text-[#111827] hover:text-[#4F46E5] transition !no-underline"
+                            className="line-clamp-1 cursor-pointer text-sm font-bold text-[#111827] hover:text-[#4F46E5] transition !no-underline"
                           >
                             {cleanName}
                           </Link>
@@ -1006,7 +1030,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
 
                       <div className="mt-4 flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
                         <div className="flex items-baseline gap-1.5">
-                          <span className="text-sm sm:text-base font-extrabold text-[#111827]">
+                          <span className="text-base font-extrabold text-[#111827]">
                             ${Number(product.price || 0).toFixed(2)}
                           </span>
                           {badge?.label === 'Sale' && (
@@ -1028,7 +1052,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
                                 handleDecreaseQty(product.objectID, cartQty)
                               }
                               aria-label={`Decrease quantity of ${cleanName}`}
-                              className="cursor-pointer px-2 py-1 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white rounded-l-md transition"
+                              className="cursor-pointer px-2.5 py-1 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white rounded-l-md transition"
                             >
                               −
                             </button>
@@ -1039,7 +1063,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
                               type="button"
                               onClick={() => handleIncreaseQty(product, cartQty)}
                               aria-label={`Increase quantity of ${cleanName}`}
-                              className="cursor-pointer px-2 py-1 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white rounded-r-md transition"
+                              className="cursor-pointer px-2.5 py-1 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white rounded-r-md transition"
                             >
                               +
                             </button>
@@ -1049,10 +1073,10 @@ function CategoryPageContent({ slug }: { slug: string }) {
                             type="button"
                             onClick={() => handleIncreaseQty(product, 0)}
                             aria-label={`Add ${cleanName} to cart`}
-                            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#4F46E5] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#4338CA] transition"
+                            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-[#4F46E5] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4338CA] transition"
                           >
                             <ShoppingCart
-                              className="h-3.5 w-3.5"
+                              className="h-3.5 w-3.5 shrink-0"
                               aria-hidden="true"
                             />
                             <span>Add to Cart</span>
@@ -1065,27 +1089,35 @@ function CategoryPageContent({ slug }: { slug: string }) {
               </div>
             )}
 
+            {/* Pagination Controls */}
             {totalPages > 1 && (
               <nav
                 aria-label="Category pagination"
-                className="mt-10 flex items-center justify-center gap-1.5"
+                className="mt-10 flex flex-wrap items-center justify-center gap-1.5 px-2 sm:gap-2"
               >
                 <button
                   type="button"
                   disabled={page === 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
                   aria-label="Previous page"
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] hover:border-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#111827] hover:border-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Previous</span>
+                  <span>Prev</span>
                 </button>
 
-                {Array.from({ length: Math.min(5, totalPages) }).map((_, i) => {
+                {Array.from({ length: Math.min(4, totalPages) }).map((_, i) => {
+                  const visiblePages = Math.min(4, totalPages);
                   const pageIndex =
-                    totalPages <= 5
+                    totalPages <= visiblePages
                       ? i
-                      : Math.max(0, Math.min(totalPages - 5, page - 2)) + i;
+                      : Math.max(
+                          0,
+                          Math.min(
+                            totalPages - visiblePages,
+                            page - Math.floor(visiblePages / 2)
+                          )
+                        ) + i;
                   const isCurrent = pageIndex === page;
                   return (
                     <button
@@ -1093,7 +1125,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
                       type="button"
                       onClick={() => setPage(pageIndex)}
                       aria-current={isCurrent ? 'page' : undefined}
-                      className={`h-8 min-w-8 cursor-pointer rounded-lg px-2.5 text-xs font-bold transition ${
+                      className={`h-8 min-w-8 cursor-pointer rounded-lg px-2 text-xs font-bold transition sm:px-2.5 ${
                         isCurrent
                           ? 'bg-[#4F46E5] text-white'
                           : 'border border-slate-200 bg-white text-[#111827] hover:border-[#4F46E5]'
@@ -1109,7 +1141,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
                   disabled={page >= totalPages - 1}
                   onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                   aria-label="Next page"
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#4F46E5] hover:border-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#4F46E5] hover:border-[#4F46E5] disabled:cursor-not-allowed disabled:opacity-40 sm:px-3"
                 >
                   <span>Next</span>
                   <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1120,28 +1152,29 @@ function CategoryPageContent({ slug }: { slug: string }) {
         </div>
       </div>
 
+      {/* 4. Full-Width Split Promotional Banner Below Pagination */}
       <section
         aria-label="Limited promotional offer"
         className="mx-auto max-w-7xl px-4 pt-10 pb-4 sm:px-6 lg:px-8"
       >
         <div className="grid grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/80 shadow-sm md:grid-cols-12">
-          <div className="relative flex min-h-[240px] items-center justify-center bg-gradient-to-br from-[#F5F6FA] via-[#EEF0F8] to-[#E0E7FF] p-8 md:col-span-5">
+          <div className="relative flex min-h-[220px] sm:min-h-[240px] items-center justify-center bg-gradient-to-br from-[#F5F6FA] via-[#EEF0F8] to-[#E0E7FF] p-8 md:col-span-5">
             {promoImageProduct?.image ? (
               <img
                 src={promoImageProduct.image}
                 alt={decodeHtml(promoImageProduct.name)}
-                className="max-h-48 w-auto object-contain drop-shadow-md transition duration-500 hover:scale-105"
+                className="max-h-44 sm:max-h-48 w-auto object-contain drop-shadow-md transition duration-500 hover:scale-105"
               />
             ) : (
               <div className="h-44 w-44 rounded-2xl bg-white/80" />
             )}
           </div>
 
-          <div className="flex flex-col justify-center bg-[#0F172A] px-8 py-10 text-white sm:px-12 md:col-span-7">
+          <div className="flex flex-col justify-center bg-[#0F172A] px-6 py-9 text-white sm:px-12 md:col-span-7">
             <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-300">
               LIMITED OFFER
             </span>
-            <h2 className="mt-2.5 max-w-md text-2xl font-extrabold leading-tight text-white sm:text-3xl">
+            <h2 className="mt-2.5 max-w-md text-xl font-extrabold leading-tight text-white sm:text-3xl">
               {dept.promoHeadline}
             </h2>
             <p className="mt-2.5 max-w-md text-xs sm:text-sm text-slate-300">
@@ -1160,6 +1193,7 @@ function CategoryPageContent({ slug }: { slug: string }) {
         </div>
       </section>
 
+      {/* Mobile Bottom-Sheet Filter Drawer */}
       {mobileFiltersOpen && (
         <div
           role="dialog"
