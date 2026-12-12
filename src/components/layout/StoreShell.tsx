@@ -51,7 +51,7 @@ export default function StoreShell({ children }: { children: React.ReactNode }) 
     <div className="min-h-screen bg-white text-[#4B5563]">
       {/* Main Website Container */}
       <div
-        className={`transition-all duration-300 ease-in-out ${
+        className={`min-w-0 overflow-x-hidden transition-all duration-300 ease-in-out ${
           isChatOpen ? 'w-full lg:w-[70%]' : 'w-full'
         }`}
       >

@@ -21,13 +21,11 @@ interface NavbarProps {
 }
 
 const NAV_LINKS = [
-  { label: 'Home', href: '/' },
   { label: 'Laptops', href: '/category/laptops' },
   { label: 'Mobiles', href: '/category/mobiles' },
   { label: 'Audio', href: '/category/audio' },
   { label: 'Gaming', href: '/category/gaming' },
   { label: 'Smart Home', href: '/category/smart-home' },
-  { label: 'Deals', href: '/search?q=deals' },
 ];
 
 export default function Navbar({ onAskAgent }: NavbarProps) {
@@ -76,14 +74,14 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
 
       {/* Main Header Row */}
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-16 items-center justify-between gap-4">
-          {/* Left: Mobile Menu Button + VoltEdge Brand Logo */}
-          <div className="flex items-center gap-2.5">
+        <div className="flex h-16 items-center justify-between gap-3">
+          {/* Left: Mobile Menu Button + VoltEdge Brand Logo (Links to Homepage) */}
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
-              className="inline-flex rounded-lg p-2 text-[#111827] hover:bg-[#F5F6FA] lg:hidden"
+              className="inline-flex cursor-pointer rounded-lg p-2 text-[#111827] hover:bg-[#F5F6FA] lg:hidden"
             >
               {mobileMenuOpen ? (
                 <X className="h-5 w-5" />
@@ -92,7 +90,11 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
               )}
             </button>
 
-            <Link href="/" className="flex items-center gap-2 !no-underline">
+            <Link
+              href="/"
+              aria-label="VoltEdge Home"
+              className="flex items-center gap-2 !no-underline"
+            >
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#4F46E5] text-white shadow-sm">
                 <Zap className="h-4 w-4 fill-current" />
               </div>
@@ -102,18 +104,15 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
             </Link>
           </div>
 
-          {/* Center: Clean Horizontal Department Links (Desktop) */}
-          <nav className="hidden lg:flex items-center gap-7">
+          {/* Center: Clean Single-Line Department Links (Desktop) */}
+          <nav className="hidden lg:flex items-center gap-5 xl:gap-7">
             {NAV_LINKS.map((item) => {
-              const isActive =
-                item.href === '/'
-                  ? pathname === '/'
-                  : pathname.startsWith(item.href.split('?')[0]);
+              const isActive = pathname.startsWith(item.href.split('?')[0]);
               return (
                 <Link
                   key={item.label}
                   href={item.href}
-                  className={`relative py-1 text-sm font-semibold transition !no-underline ${
+                  className={`relative whitespace-nowrap py-1 text-sm font-semibold transition !no-underline ${
                     isActive
                       ? 'text-[#4F46E5]'
                       : 'text-[#111827] hover:text-[#4F46E5]'
@@ -129,12 +128,12 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
           </nav>
 
           {/* Right: Inline Search Icon, AI Advisor, Account & Cart */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setSearchOpen((prev) => !prev)}
               aria-label="Search catalog"
-              className={`hidden md:inline-flex items-center justify-center rounded-full p-2.5 transition ${
+              className={`hidden md:inline-flex cursor-pointer items-center justify-center rounded-full p-2.5 transition ${
                 searchOpen
                   ? 'bg-[#4F46E5] text-white'
                   : 'text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5]'
@@ -149,9 +148,9 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
                 onClick={() =>
                   onAskAgent('Help me find the best electronics product today.')
                 }
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#4F46E5]/25 bg-[#EEF0F8] px-3 py-1.5 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white transition"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-[#4F46E5]/25 bg-[#EEF0F8] px-3 py-1.5 text-xs font-bold text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white transition"
               >
-                <Sparkles className="h-3.5 w-3.5" />
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
                 <span>AI Advisor</span>
               </button>
             )}
@@ -159,7 +158,7 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
             <Link
               href="/contact"
               aria-label="Account & Support"
-              className="inline-flex rounded-full p-2 text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] transition"
+              className="inline-flex cursor-pointer rounded-full p-2 text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] transition"
             >
               <User className="h-5 w-5" />
             </Link>
@@ -167,7 +166,7 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
             <Link
               href="/cart"
               aria-label="Shopping Cart"
-              className="relative inline-flex rounded-full p-2 text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] transition"
+              className="relative inline-flex cursor-pointer rounded-full p-2 text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] transition"
             >
               <ShoppingCart className="h-5 w-5" />
               {badgeCount > 0 && (
@@ -215,7 +214,7 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
                 key={item.label}
                 href={item.href}
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] !no-underline"
+                className="flex cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-[#111827] hover:bg-[#F5F6FA] hover:text-[#4F46E5] !no-underline"
               >
                 <span>{item.label}</span>
                 <ChevronRight className="h-4 w-4 text-slate-400" />
@@ -225,11 +224,11 @@ export default function Navbar({ onAskAgent }: NavbarProps) {
 
           <div className="mt-4 border-t border-slate-100 pt-3 flex items-center justify-between text-xs font-semibold text-[#4B5563]">
             <Link
-              href="/about"
+              href="/contact#about"
               onClick={() => setMobileMenuOpen(false)}
               className="hover:text-[#4F46E5]"
             >
-              About Us
+              About VoltEdge
             </Link>
             <Link
               href="/contact"

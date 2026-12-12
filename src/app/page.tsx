@@ -341,14 +341,14 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 3. "Small details. Big difference." 5-Card Bento Grid (Full max-w-7xl width matching other sections) */}
+      {/* 3. "Essential Gear. Built to Perform." 5-Card Bento Grid */}
       <section className="mx-auto max-w-7xl px-4 pt-16 sm:px-6 lg:px-8">
         <div className="text-center">
           <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#4F46E5]">
-            Five Ways To Upgrade
+            Daily Tech Essentials
           </span>
           <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#111827] sm:text-3xl">
-            Small details. Big difference.
+            Essential Gear. Built to Perform.
           </h2>
           <p className="mt-2 text-xs sm:text-sm text-[#4B5563]">
             Precision-crafted accessories and gear to upgrade your everyday
@@ -362,20 +362,22 @@ export default function HomePage() {
             <Link
               key={card.title}
               href={card.href}
-              className="group relative flex h-72 sm:h-80 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl bg-[#D8DCE3] p-6 text-white shadow-2xs hover:shadow-lg transition !no-underline"
+              className="group relative flex h-72 sm:h-80 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-[#D8DCE3] p-6 text-white shadow-2xs hover:shadow-lg transition !no-underline"
             >
-              <img
-                src={card.image}
-                alt={card.title}
-                className="absolute inset-0 h-full w-full object-cover object-center group-hover:scale-105 transition duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 top-6 bottom-16 flex items-center justify-center px-8 py-3">
+                <img
+                  src={card.image}
+                  alt={card.title}
+                  className="max-h-full max-w-full rounded-xl object-contain drop-shadow-md group-hover:scale-105 transition duration-500"
+                />
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 
               <span className="relative z-10 text-[11px] font-bold tracking-wider text-slate-700/80">
                 0{idx + 1}
               </span>
 
-              <div className="relative z-10 flex items-end justify-between">
+              <div className="relative z-10 flex items-end justify-between gap-3">
                 <div>
                   <h3 className="text-lg font-extrabold text-white">
                     {card.title}
@@ -384,7 +386,7 @@ export default function HomePage() {
                     {card.subtitle}
                   </p>
                 </div>
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs group-hover:bg-[#4F46E5] transition">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs group-hover:bg-[#4F46E5] transition">
                   <ArrowRight className="h-4 w-4" />
                 </span>
               </div>
@@ -393,25 +395,27 @@ export default function HomePage() {
         </div>
 
         {/* Bottom 3 Cards */}
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {BENTO_BOTTOM_ROW.map((card, idx) => (
             <Link
               key={card.title}
               href={card.href}
-              className="group relative flex h-64 sm:h-72 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl bg-[#D8DCE3] p-5 text-white shadow-2xs hover:shadow-lg transition !no-underline"
+              className="group relative flex h-64 sm:h-72 cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-[#D8DCE3] p-5 text-white shadow-2xs hover:shadow-lg transition !no-underline"
             >
-              <img
-                src={card.image}
-                alt={card.title}
-                className="absolute inset-0 h-full w-full object-cover object-center group-hover:scale-105 transition duration-500"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+              <div className="pointer-events-none absolute inset-x-0 top-5 bottom-16 flex items-center justify-center px-6 py-2.5">
+                <img
+                  src={card.image}
+                  alt={card.title}
+                  className="max-h-full max-w-full rounded-xl object-contain drop-shadow-md group-hover:scale-105 transition duration-500"
+                />
+              </div>
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
 
               <span className="relative z-10 text-[11px] font-bold tracking-wider text-slate-700/80">
                 0{idx + 3}
               </span>
 
-              <div className="relative z-10 flex items-end justify-between">
+              <div className="relative z-10 flex items-end justify-between gap-3">
                 <div>
                   <h3 className="text-base font-extrabold text-white">
                     {card.title}
@@ -420,7 +424,7 @@ export default function HomePage() {
                     {card.subtitle}
                   </p>
                 </div>
-                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs group-hover:bg-[#4F46E5] transition">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur-xs group-hover:bg-[#4F46E5] transition">
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </div>
